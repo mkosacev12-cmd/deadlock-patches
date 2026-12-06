@@ -51,6 +51,7 @@ h2{font:500 14px Oswald,sans-serif;letter-spacing:2px;text-transform:uppercase;c
 .ic.sm{width:28px;height:28px;flex:none}
 .pt{font-size:11px;padding:1px 6px;border:1px solid currentColor;text-transform:uppercase;letter-spacing:1px}
 .hc .tt{font-size:12px;color:var(--mu);border-top:1px dashed var(--ln);padding-top:6px}
+.add{border:1px solid var(--ln);background:var(--pn);padding:12px 14px;margin-bottom:16px}.addh{font:500 12px Oswald,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--am)}
 .me{border:1px solid var(--ln);background:var(--pn);padding:14px;margin-bottom:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .me img,.pr img{width:44px;height:44px;border:1px solid var(--ln);flex:none;object-fit:cover}
 .me .nm{font:700 20px Oswald,Impact,sans-serif;text-transform:uppercase}.me .grow{flex:1;min-width:180px}
@@ -97,7 +98,10 @@ footer{margin-top:28px;color:var(--mu);font-size:12px;word-break:break-word}
 
 <section id="players" hidden>
 <div id="me" class="me"></div>
-<p class="lead">Войдите через Steam, чтобы попасть в таблицу. Винрейт считается по открытой истории матчей Deadlock (deadlock-api.com) и обновляется раз в день. Ваш ник и аватар Steam, число матчей и винрейт будут видны всем посетителям сайта; профиль можно удалить в любой момент.</p>
+<div class="add"><div class="addh">Следить за игроком по ссылке</div>
+<div class="ctl" style="margin:6px 0 0"><input id="tlink" type="text" inputmode="url" placeholder="https://steamcommunity.com/profiles/7656… или /id/ник"><button class="steam" id="tadd">Добавить</button></div>
+<div id="tmsg" class="mu" style="margin-top:6px"></div></div>
+<p class="lead">Вставьте ссылку на профиль Steam — вход не нужен. Винрейт считается по открытой истории матчей Deadlock (deadlock-api.com) и обновляется раз в день; у закрытых профилей статистики нет. Ник, аватар Steam, число матчей и винрейт добавленных игроков видны всем посетителям. Если вас добавили, а вы против, войдите через Steam и нажмите «Удалить профиль».</p>
 <div class="ctl"><button class="ch on" data-pw="30">За 30 дней</button><button class="ch" data-pw="all">За всё время</button><input id="pq" type="search" placeholder="Поиск игрока"></div>
 <div id="ptable"></div>
 </section>
@@ -460,7 +464,7 @@ const safeImg=u=>{const i=document.createElement("img");i.alt="";i.loading="lazy
 async function api(path,opt){const r=await fetch(path,Object.assign({credentials:"same-origin",headers:{accept:"application/json"}},opt||{}));let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,status:r.status,j}}
 function renderMe(){const b=$("#me");b.replaceChildren();
 if(new URLSearchParams(location.search).get("login")==="failed")b.append(el("p","bad","Не удалось подтвердить вход через Steam. Попробуйте ещё раз."));
-if(!ME){const a=el("a","steam","Войти через Steam");a.href="/auth/login";const t=el("div","grow");t.append(el("div",null,"Привяжите свой Steam, чтобы следить за своим винрейтом и попасть в таблицу игроков сайта."));b.append(t,a);return}
+if(!ME){const a=el("a","steam","Войти через Steam");a.href="/auth/login";const t=el("div","grow");t.append(el("div",null,"Вход через Steam не обязателен. Он нужен только чтобы управлять своим профилем: обновить статистику вручную или удалить себя из таблицы."));b.append(t,a);return}
 const t=el("div","grow");t.append(el("div","nm",ME.name||"Игрок"));
 t.append(el("div",null,"30 дней: "+pct(ME.w30,ME.m30)+" ("+ME.m30+" матчей) · всё время: "+pct(ME.wins,ME.matches)+" ("+ME.matches+")"));
 if(ME.heroes&&ME.heroes.length)t.append(el("div","mu","Чаще всего: "+ME.heroes.map(h=>hn(h.id)+" "+pct(h.w,h.m)).join(", ")));
@@ -475,7 +479,7 @@ const k=pw==="30"?["w30","m30"]:["wins","matches"],MIN=pw==="30"?5:20;
 const rows=PL.filter(p=>!q||(p.name||"").toLowerCase().includes(q));
 const ranked=rows.filter(p=>p[k[1]]>=MIN).sort((a,c)=>c[k[0]]/c[k[1]]-a[k[0]]/a[k[1]]||c[k[1]]-a[k[1]]);
 const rest=rows.filter(p=>p[k[1]]<MIN).sort((a,c)=>c[k[1]]-a[k[1]]);
-if(!PL.length){b.append(el("p","mu","Пока никто не привязал Steam. Будьте первым!"));return}
+if(!PL.length){b.append(el("p","mu","Пока никого нет. Добавьте первого игрока по ссылке выше."));return}
 const row=(p,i)=>{const r=el("div","pr"+(ME&&p.steamid===ME.steamid?" you":""));r.append(el("div","rk",i==null?"·":String(i+1)),safeImg(p.avatar));
 const n=el("div");const nm=el("div","pn");const a=el("a",null,p.name||"Игрок");a.href="https://steamcommunity.com/profiles/"+p.steamid;a.target="_blank";a.rel="noopener";nm.append(a);n.append(nm);
 n.append(el("div","ph2",(p.heroes||[]).map(h=>hn(h.id)).join(", ")||"—"));
@@ -486,6 +490,15 @@ async function loadPlayers(){const r=await api("/api/players");PL=r.ok?r.j.playe
 async function initPlayers(){const m=await api("/api/me");ME=m.ok?m.j.user:null;renderMe();await loadPlayers();renderPlayers()}
 $$("[data-pw]").forEach(b=>b.onclick=()=>{pw=b.dataset.pw;$$("[data-pw]").forEach(x=>x.classList.toggle("on",x===b));renderPlayers()});
 $("#pq").oninput=renderPlayers;
+const TERR={bad_link:"Не получилось распознать ссылку. Нужна ссылка на профиль Steam (steamcommunity.com/profiles/… или /id/…).",no_matches:"У этого профиля не найдено матчей Deadlock: история матчей закрыта или игрок ещё не играл.",stats_unavailable:"Сервис статистики сейчас не отвечает, попробуйте позже.",rate_limited:"Можно добавить не больше 10 игроков в день.",full:"Таблица заполнена.",bad_request:"Ошибка запроса, обновите страницу."};
+$("#tadd").onclick=async()=>{const v=$("#tlink").value.trim();const m=$("#tmsg");if(!v){m.textContent="Вставьте ссылку на профиль.";return}
+const bt=$("#tadd");bt.disabled=true;m.textContent="Ищу игрока и загружаю статистику…";
+const r=await api("/api/track",{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify({link:v})});
+bt.disabled=false;
+if(r.ok&&r.j.player){m.textContent=(r.j.existed?"Этот игрок уже в таблице: ":"Добавлен: ")+(r.j.player.name||"игрок")+" · 30 дней: "+pct(r.j.player.w30,r.j.player.m30)+" ("+r.j.player.m30+" матчей)";$("#tlink").value="";await loadPlayers();renderPlayers()}
+else m.textContent=TERR[r.j.error]||("Не удалось добавить (код "+r.status+").")};
+$("#tlink").onkeydown=e=>{if(e.key==="Enter")$("#tadd").click()};
+
 function showTab(v){$$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["patch","shop","htab","players"].forEach(t=>$("#"+t).hidden=t!==v)}
 renderPatch();renderShop();renderHeroes();initPlayers();if(location.hash==="#players")showTab("players");
 </script>

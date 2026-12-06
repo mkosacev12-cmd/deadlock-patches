@@ -12,6 +12,27 @@ const COOKIE = "dl_session";
 const DAY = 86400;
 const BATCH = 12; // players per alarm run (keeps well under subrequest limits)
 const MANUAL_REFRESH_MS = 10 * 60 * 1000;
+const ADDS_PER_DAY = 10; // new players one visitor may add per day
+const MAX_PLAYERS = 500;
+
+// Accepts: steamcommunity.com/profiles/<id64>, steamcommunity.com/id/<vanity>,
+// a bare SteamID64, [U:1:<n>] or a bare Deadlock account id.
+async function resolveSteam(input) {
+  const s = String(input || "").trim().slice(0, 200);
+  let m = s.match(/^(\d{17})$/) || s.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
+  if (m) return BigInt(m[1]) > STEAMID64_BASE ? m[1] : null;
+  m = s.match(/^\[?U:1:(\d{1,10})\]?$/i) || s.match(/^(\d{1,10})$/);
+  if (m) return (BigInt(m[1]) + STEAMID64_BASE).toString();
+  m = s.match(/steamcommunity\.com\/id\/([A-Za-z0-9_-]{2,64})/i);
+  if (m) {
+    const r = await fetch(`https://steamcommunity.com/id/${m[1]}/?xml=1`, { headers: { "user-agent": "deadlock-patches-site" } });
+    if (!r.ok) return null;
+    const x = await r.text();
+    const id = x.match(/<steamID64>(\d{17})<\/steamID64>/);
+    return id ? id[1] : null;
+  }
+  return null;
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,6 +104,26 @@ export class Store extends DurableObject {
       joined INTEGER, updated INTEGER, matches INTEGER DEFAULT 0, wins INTEGER DEFAULT 0,
       m30 INTEGER DEFAULT 0, w30 INTEGER DEFAULT 0, heroes TEXT DEFAULT '[]', error TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS adds(h TEXT, ts INTEGER)`);
+  }
+
+  // Add a player by Steam link (no login). Rate-limited per (hashed) IP.
+  async track(steamid, ipHash) {
+    if (this.get(steamid)) return { ok: true, existed: true, player: this.get(steamid) };
+    const dayAgo = Date.now() - DAY * 1000;
+    this.sql.exec(`DELETE FROM adds WHERE ts < ?`, dayAgo);
+    const n = this.sql.exec(`SELECT COUNT(*) AS n FROM adds WHERE h=?`, ipHash).toArray()[0].n;
+    if (n >= ADDS_PER_DAY) return { ok: false, error: "rate_limited" };
+    const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players`).toArray()[0].n;
+    if (total >= MAX_PLAYERS) return { ok: false, error: "full" };
+    this.join(steamid);
+    const p = await this.refresh(steamid);
+    if (!p || !p.matches) {
+      this.remove(steamid);
+      return { ok: false, error: p && p.error === "stats_unavailable" ? "stats_unavailable" : "no_matches" };
+    }
+    this.sql.exec(`INSERT INTO adds(h, ts) VALUES(?, ?)`, ipHash, Date.now());
+    return { ok: true, existed: false, player: p };
   }
 
   secret() {
@@ -257,6 +298,19 @@ export default {
       if (!p) return json({ error: "not_found" }, 404);
       if (p.updated && Date.now() - p.updated < MANUAL_REFRESH_MS) return json({ error: "too_soon", user: publicPlayer(p) }, 429);
       return json({ user: publicPlayer(await store.refresh(me)) });
+    }
+
+    if (path === "/api/track" && req.method === "POST") {
+      if (!sameOrigin(req, url)) return json({ error: "bad_request" }, 400);
+      let body = {};
+      try { body = await req.json(); } catch (e) { /* empty */ }
+      const steamid = await resolveSteam(body.link);
+      if (!steamid) return json({ error: "bad_link" }, 400);
+      const ip = req.headers.get("cf-connecting-ip") || "unknown";
+      const ipHash = await sign(await store.secret(), "ip:" + ip);
+      const r = await store.track(steamid, ipHash);
+      if (!r.ok) return json({ error: r.error }, r.error === "rate_limited" ? 429 : 400);
+      return json({ player: publicPlayer(r.player), existed: r.existed });
     }
 
     if (path === "/api/me/delete" && req.method === "POST") {
