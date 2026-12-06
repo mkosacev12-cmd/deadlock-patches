@@ -9,7 +9,7 @@
 :root{--bg:#e9e5d9;--pn:#f4f1e6;--ln:#c9c3b2;--tx:#191b19;--mu:#6a6a5f;--am:#8f5d00;--buff:#1d6b33;--nerf:#a8262a;--chg:#7a6200;--cw:#b8681a;--cv:#3f8a35;--cs:#7a4fc0;--ib:#1b1d1b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c0e0d;--pn:#141816;--ln:#2a302c;--tx:#d9d5c9;--mu:#8a8d82;--am:#e3a72f;--buff:#66bb71;--nerf:#e0605c;--chg:#d6b84a;--cw:#e08a2c;--cv:#6dbb57;--cs:#a47ee3;--ib:#0a0c0b}}
 :root[data-theme="dark"]{--bg:#0c0e0d;--pn:#141816;--ln:#2a302c;--tx:#d9d5c9;--mu:#8a8d82;--am:#e3a72f;--buff:#66bb71;--nerf:#e0605c;--chg:#d6b84a;--cw:#e08a2c;--cv:#6dbb57;--cs:#a47ee3;--ib:#0a0c0b}
-*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+[hidden]{display:none!important}*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
 .w{max-width:1000px;margin:0 auto;padding:0 16px 56px}
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2px solid var(--am);padding:22px 0 10px}
@@ -97,13 +97,14 @@ footer{margin-top:28px;color:var(--mu);font-size:12px;word-break:break-word}
 </section>
 
 <section id="players" hidden>
-<div id="me" class="me"></div>
+<div id="me" class="me" hidden></div>
 <div class="add"><div class="addh">Следить за игроком по ссылке</div>
-<div class="ctl" style="margin:6px 0 0"><input id="tlink" type="text" inputmode="url" placeholder="https://steamcommunity.com/profiles/7656… или /id/ник"><button class="steam" id="tadd">Добавить</button></div>
+<div class="ctl" style="margin:6px 0 0"><input id="tlink" type="text" inputmode="url" placeholder="Ссылка на профиль Steam: steamcommunity.com/profiles/… или /id/…"><button class="steam" id="tadd">Добавить</button></div>
 <div id="tmsg" class="mu" style="margin-top:6px"></div></div>
-<p class="lead">Вставьте ссылку на профиль Steam — вход не нужен. Винрейт считается по открытой истории матчей Deadlock (deadlock-api.com) и обновляется раз в день; у закрытых профилей статистики нет. Ник, аватар Steam, число матчей и винрейт добавленных игроков видны всем посетителям. Если вас добавили, а вы против, войдите через Steam и нажмите «Удалить профиль».</p>
+<p class="lead">Вставьте ссылку на профиль Steam — вход не нужен. Винрейт считается по открытой истории матчей Deadlock (deadlock-api.com) и обновляется раз в день; у закрытых профилей статистики нет. Ник, аватар Steam, число матчей и винрейт добавленных игроков видны всем посетителям. </p>
 <div class="ctl"><button class="ch on" data-pw="30">За 30 дней</button><button class="ch" data-pw="all">За всё время</button><input id="pq" type="search" placeholder="Поиск игрока"></div>
 <div id="ptable"></div>
+<p class="mu" style="font-size:12px;margin-top:18px">Не хотите быть в таблице? <a href="/auth/login?next=delete" style="color:inherit">Удалить свой профиль</a>: Steam только подтвердит, что профиль ваш, после чего он сразу удаляется.</p>
 </section>
 <footer id="foot"></footer>
 </div>
@@ -463,8 +464,8 @@ const ago=t=>{if(!t)return"ещё не обновлялся";const h=Math.round(
 const safeImg=u=>{const i=document.createElement("img");i.alt="";i.loading="lazy";if(u&&/^https:\/\//.test(u))i.src=u;return i};
 async function api(path,opt){const r=await fetch(path,Object.assign({credentials:"same-origin",headers:{accept:"application/json"}},opt||{}));let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,status:r.status,j}}
 function renderMe(){const b=$("#me");b.replaceChildren();
-if(new URLSearchParams(location.search).get("login")==="failed")b.append(el("p","bad","Не удалось подтвердить вход через Steam. Попробуйте ещё раз."));
-if(!ME){const a=el("a","steam","Войти через Steam");a.href="/auth/login";const t=el("div","grow");t.append(el("div",null,"Вход через Steam не обязателен. Он нужен только чтобы управлять своим профилем: обновить статистику вручную или удалить себя из таблицы."));b.append(t,a);return}
+if(new URLSearchParams(location.search).get("login")==="failed")b.append(el("p","bad","Steam не подтвердил вход. Попробуйте ещё раз."));
+const qs=new URLSearchParams(location.search);if(!ME){b.hidden=!(qs.get("login")==="failed"||qs.get("removed"));if(qs.get("removed"))b.append(el("p","good","Ваш профиль удалён из таблицы."));return}b.hidden=false;
 const t=el("div","grow");t.append(el("div","nm",ME.name||"Игрок"));
 t.append(el("div",null,"30 дней: "+pct(ME.w30,ME.m30)+" ("+ME.m30+" матчей) · всё время: "+pct(ME.wins,ME.matches)+" ("+ME.matches+")"));
 if(ME.heroes&&ME.heroes.length)t.append(el("div","mu","Чаще всего: "+ME.heroes.map(h=>hn(h.id)+" "+pct(h.w,h.m)).join(", ")));

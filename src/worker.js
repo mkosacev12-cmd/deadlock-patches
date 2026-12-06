@@ -217,10 +217,11 @@ const redirect = (to, headers = {}) => new Response(null, { status: 302, headers
 
 // ---- Steam OpenID ----
 function loginRedirect(url) {
+  const next = url.searchParams.get("next") === "delete" ? "?next=delete" : "";
   const p = new URLSearchParams({
     "openid.ns": "http://specs.openid.net/auth/2.0",
     "openid.mode": "checkid_setup",
-    "openid.return_to": `${url.origin}/auth/callback`,
+    "openid.return_to": `${url.origin}/auth/callback${next}`,
     "openid.realm": url.origin,
     "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
     "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
@@ -270,6 +271,11 @@ export default {
     if (path === "/auth/callback") {
       const steamid = await verifyCallback(url);
       if (!steamid) return redirect("/?login=failed#players");
+      if (url.searchParams.get("next") === "delete") {
+        // Removal only: Steam confirmed ownership, delete and do not create a session.
+        await store.remove(steamid);
+        return redirect("/?removed=1#players", { "set-cookie": clearCookie });
+      }
       await store.join(steamid);
       ctx.waitUntil(store.refresh(steamid));
       return redirect("/#players", { "set-cookie": await makeCookie(store, steamid) });
