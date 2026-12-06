@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deadlock — патчи и магазин</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#e9e5d9;--pn:#f4f1e6;--ln:#c9c3b2;--tx:#191b19;--mu:#6a6a5f;--am:#8f5d00;--buff:#1d6b33;--nerf:#a8262a;--chg:#7a6200;--cw:#b8681a;--cv:#3f8a35;--cs:#7a4fc0;--ib:#1b1d1b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c0e0d;--pn:#141816;--ln:#2a302c;--tx:#d9d5c9;--mu:#8a8d82;--am:#e3a72f;--buff:#66bb71;--nerf:#e0605c;--chg:#d6b84a;--cw:#e08a2c;--cv:#6dbb57;--cs:#a47ee3;--ib:#0a0c0b}}
+:root[data-theme="dark"]{--bg:#0c0e0d;--pn:#141816;--ln:#2a302c;--tx:#d9d5c9;--mu:#8a8d82;--am:#e3a72f;--buff:#66bb71;--nerf:#e0605c;--chg:#d6b84a;--cw:#e08a2c;--cv:#6dbb57;--cs:#a47ee3;--ib:#0a0c0b}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+.w{max-width:1000px;margin:0 auto;padding:0 16px 56px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2px solid var(--am);padding:22px 0 10px}
+h1{font:700 40px/1 Oswald,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:2px;margin:0}
+h1 b{color:var(--am);font-weight:700}
+.ver{color:var(--mu);font-size:12px;text-align:right}
+nav{display:flex;gap:22px;border-bottom:1px solid var(--ln);margin-bottom:18px}
+nav button{font:500 15px Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:1.5px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mu);padding:12px 0 9px;cursor:pointer}
+nav button.on{color:var(--tx);border-bottom-color:var(--am)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center}
+.ctl input{flex:1;min-width:150px;background:var(--pn);border:1px solid var(--ln);color:var(--tx);padding:7px 10px;font:inherit;border-radius:0}
+.ch{font:inherit;font-size:13px;background:none;border:1px solid var(--ln);color:var(--mu);padding:6px 10px;cursor:pointer;border-radius:0}
+.ch.on{border-color:var(--am);color:var(--am)}.ch:disabled{opacity:.4;cursor:default}
+.lead{color:var(--mu);border-left:3px solid var(--am);padding:2px 0 2px 12px;margin:0 0 18px}
+.row{display:grid;grid-template-columns:150px 86px 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--ln)}
+.row .n{font:700 19px Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.5px}
+.tg{font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:500}
+.buff{color:var(--buff)}.nerf{color:var(--nerf)}.chg{color:var(--chg)}
+.row ul{margin:0;padding:0;list-style:none}.row li{padding-left:14px;position:relative;margin:2px 0}.row li:before{content:"›";position:absolute;left:0;color:var(--am)}
+h2{font:500 14px Oswald,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--am);margin:26px 0 0;padding-bottom:6px;border-bottom:1px solid var(--ln)}
+.it{display:grid;grid-template-columns:52px 190px 1fr 74px;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--ln);align-items:start}
+.ic{width:52px;height:52px;display:block}
+.dot{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:1px}
+.dot.dw{background:var(--cw)}.dot.dv{background:var(--cv)}.dot.ds{background:var(--cs)}
+.it .n{font:700 17px Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.4px}
+.it .n a{color:inherit;text-decoration:none}.it .n a:hover{color:var(--am)}
+.it .n i{display:block;font:400 11px "IBM Plex Mono",monospace;color:var(--mu);text-transform:none;letter-spacing:0;font-style:normal}
+.it .st{color:var(--am);font-size:13px}.it .ef{font-size:14px}
+.it .c{text-align:right;font-weight:500}
+.hx{margin-top:8px;border-left:2px solid var(--ln);padding-left:10px;font-size:13px}.hxh{font:500 11px Oswald,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--am);margin-bottom:2px}.hxr{display:grid;grid-template-columns:86px 52px 1fr;gap:2px 8px;margin:3px 0}.hxd{color:var(--mu);font-size:12px}.hxr ul{margin:0;padding:0;list-style:none}.hxr li{margin:0 0 2px}
+.ac{color:var(--nerf);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.hc{background:var(--pn);border:1px solid var(--ln);border-top:3px solid var(--rc,var(--am));padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.hc h3{font:700 22px/1 Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.5px;margin:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.hc h3 small{font:500 11px "IBM Plex Mono",monospace;color:var(--mu);letter-spacing:0;text-transform:none;white-space:nowrap}
+.hc .pl{font-size:13px;color:var(--mu);margin:0}
+.ph{font:500 11px Oswald,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--am);display:flex;justify-content:space-between;border-bottom:1px solid var(--ln);padding-bottom:2px}
+.bi{display:flex;align-items:center;gap:8px;font-size:12.5px;line-height:1.2;margin:4px 0}.bi .bn{flex:1}.bi .bs{font-size:11px;color:var(--mu);white-space:nowrap}
+.ic.sm{width:28px;height:28px;flex:none}
+.pt{font-size:11px;padding:1px 6px;border:1px solid currentColor;text-transform:uppercase;letter-spacing:1px}
+.hc .tt{font-size:12px;color:var(--mu);border-top:1px dashed var(--ln);padding-top:6px}
+.me{border:1px solid var(--ln);background:var(--pn);padding:14px;margin-bottom:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.me img,.pr img{width:44px;height:44px;border:1px solid var(--ln);flex:none;object-fit:cover}
+.me .nm{font:700 20px Oswald,Impact,sans-serif;text-transform:uppercase}.me .grow{flex:1;min-width:180px}
+.steam{display:inline-block;font:500 14px Oswald,sans-serif;letter-spacing:1px;text-transform:uppercase;background:var(--am);color:var(--bg);padding:9px 14px;text-decoration:none;border:0;cursor:pointer}
+.pr{display:grid;grid-template-columns:34px 44px 1fr 110px 90px;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln)}
+.pr .rk{font:700 18px Oswald,sans-serif;color:var(--am);text-align:center}.pr .pn{font:700 16px Oswald,sans-serif;text-transform:uppercase}.pr .pn a{color:inherit;text-decoration:none}.pr .ph2{font-size:12px;color:var(--mu)}
+.pr .wr{font:700 20px Oswald,sans-serif;text-align:right}.pr .mt{font-size:12px;color:var(--mu);text-align:right}
+.pr.you{background:var(--pn)}.good{color:var(--buff)}.bad{color:var(--nerf)}
+@media(max-width:640px){.pr{grid-template-columns:28px 40px 1fr 80px}.pr .mt{display:none}}
+.mu{color:var(--mu)}
+.ai{margin-top:34px;border:1px solid var(--ln);background:var(--pn);padding:14px}
+.ai h2{margin:0 0 10px;border:0;padding:0}
+.ai textarea{width:100%;min-height:64px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);font:inherit;padding:8px;border-radius:0;resize:vertical}
+#ans{white-space:pre-wrap;margin-top:10px;display:none;border-top:1px dashed var(--ln);padding-top:10px}
+footer{margin-top:28px;color:var(--mu);font-size:12px;word-break:break-word}
+@media(max-width:640px){.hxr{grid-template-columns:78px 1fr}.hxr ul{grid-column:1/-1}h1{font-size:30px}header{flex-direction:column;align-items:flex-start}.ver{text-align:left}
+.row{grid-template-columns:1fr}.it{grid-template-columns:52px 1fr 70px}.it .st,.it .ef{grid-column:1/-1}.it .c{grid-column:3;grid-row:1}}
+</style>
+</head>
+<body>
+<div class="w">
+<header><h1>Dead<b>lock</b> / данные</h1><div class="ver" id="ver"></div></header>
+<nav><button data-v="patch" class="on">Патч</button><button data-v="shop">Магазин</button><button data-v="htab">Герои</button><button data-v="players">Игроки</button></nav>
+
+<section id="patch">
+<div class="ctl"><select id="ps" aria-label="Патч" class="ch"></select><input id="q" type="search" placeholder="Поиск по патчу"><button class="ch on" data-f="all">Все</button><button class="ch" data-f="buff">Бафы</button><button class="ch" data-f="nerf">Нерфы</button></div>
+<p class="lead" id="sum"></p>
+<h2>Герои и способности</h2><div id="heroes"></div>
+<h2>Предметы</h2><div id="items"></div>
+<h2>Лес, лейны, экономика</h2><div id="world"></div>
+</section>
+
+<section id="shop" hidden>
+<div class="ctl" id="types"><button class="ch on" data-ty="">Все</button><button class="ch" data-ty="w"><span class="dot dw"></span>Оружие</button><button class="ch" data-ty="v"><span class="dot dv"></span>Живучесть</button><button class="ch" data-ty="s"><span class="dot ds"></span>Дух</button></div>
+<div class="ctl"><input id="sq" type="search" placeholder="Поиск предмета или эффекта"><button class="ch" data-t="1">800</button><button class="ch" data-t="2">1600</button><button class="ch" data-t="3">3200</button><button class="ch" data-t="4">6400</button><button class="ch" id="act">С активкой</button><button class="ch" id="chg">Изменённые в патчах</button></div>
+<p class="lead" id="sinfo"></p>
+<div id="slist"></div>
+</section>
+<section id="htab" hidden>
+<div class="ctl" id="roles"><button class="ch on" data-r="">Все</button><button class="ch" data-r="assassin">Ассасины</button><button class="ch" data-r="brawler">Бойцы</button><button class="ch" data-r="marksman">Стрелки</button><button class="ch" data-r="mystic">Мистики</button><button class="ch" data-r="healer">Хилеры</button><input id="hq" type="search" placeholder="Поиск героя или предмета"></div>
+<p class="lead">Сборки собраны из реальных матчей игроков рангов Phantom и выше с 26.11.2026 (данные deadlock-api.com, обновлено 05.12.2026). В каждом этапе — самые покупаемые сильными игроками предметы; «Ситуативно» — предметы с лучшим винрейтом среди тех, что берут хотя бы в 8% игр. Цифры у предмета: как часто его покупают · винрейт с ним. Поздние предметы часто покупают уже выигрывающие команды, поэтому их винрейт завышен — смотрите на него как на подсказку, а не гарантию.</p>
+<div id="hgrid" class="hg"></div>
+</section>
+
+<section id="players" hidden>
+<div id="me" class="me"></div>
+<p class="lead">Войдите через Steam, чтобы попасть в таблицу. Винрейт считается по открытой истории матчей Deadlock (deadlock-api.com) и обновляется раз в день. Ваш ник и аватар Steam, число матчей и винрейт будут видны всем посетителям сайта; профиль можно удалить в любой момент.</p>
+<div class="ctl"><button class="ch on" data-pw="30">За 30 дней</button><button class="ch" data-pw="all">За всё время</button><input id="pq" type="search" placeholder="Поиск игрока"></div>
+<div id="ptable"></div>
+</section>
+<footer id="foot"></footer>
+</div>
+<script>
+const PATCHES=[
+{id:"2026-11-30",date:"30.11.2026",title:"Minor Update",src:"https://store.steampowered.com/news/app/1422450/view/680768104678034212",
+summary:"Небольшая правка объектов: время выпадения кристалла Rejuvenator снова фиксированное и короче, а Unstable Rift больше не даёт отстающим сопротивления.",
+heroes:[],
+items:[],
+world:[
+{n:"Midboss / Rejuv",t:"chg",l:["Время выпадения кристалла Rejuv больше не зависит от перевеса команды по NW","Время выпадения кристалла: 7,5 → 6,5 с"]},
+{n:"Unstable Rift",t:"chg",l:["Отстающая команда больше не получает сопротивления"]}]},
+{id:"2026-11-29",date:"29.11.2026",title:"Minor Update",src:"https://store.steampowered.com/news/app/1422450/view/680768104678033485",
+summary:"Всем героям +25 базового здоровья и большинству +4% урона оружия; богатым игрокам меньше штраф к респауну, объекты и хонты выгоднее. Нерфы Kelvin и Warden, бафы Baba и Wraith.",
+heroes:[
+{n:"Apollo",t:"chg",l:["Riposte: горизонтальная дальность отбрасывания меньше, время в воздухе прежнее"]},
+{n:"Baba",t:"buff",l:["Granny Long Legs: лёгкий удар бьёт духом — 26 + 0,32 за силу духа (~35% от тяжёлого)","Feed The Birds: можно бить в ближнем бою во время каста"]},
+{n:"Kelvin",t:"nerf",l:["Скорость передвижения 6,7 → 6,5 м/с","Arctic Beam: DPS нарастает с 25% до 100% за 2,5 с контакта","Arctic Beam: замедление скорости и стрельбы тоже нарастает с 25% до 100% за 2,5 с"]},
+{n:"Warden",t:"nerf",l:["Перезарядка стамины 4,5 → 5,25 с","Last Stand: радиус 12 → 11 м, DPS 70 → 65, вампиризм по героям 90% → 70%","Last Stand T2: бонус DPS +50 → +40, но теперь ещё +20% вампиризма по героям"]},
+{n:"Wraith",t:"buff",l:["Card Trick T3: теперь ещё +8% к скорости генерации карт"]}],
+items:[],
+world:[
+{n:"Общее",t:"chg",l:["Ranked: очки для разблокировки героев 35 → 30","Базовый урон оружия +4% всем, кроме Haze, Holliday, Venator, Vindicta, Warden, Wraith, Vyper, Kelvin, Lady Geist, Abrams и Rat King","Базовое здоровье +25","Доп. время респауна для богатых игроков: шкала 15–30% → 0–20% выше среднего NW врагов; с 10-й минуты, полностью к 25-й"]},
+{n:"Объекты",t:"chg",l:["Доля баунти рядом стоящим при уничтожении объекта 25% → 40%","Крипы: бонус урона по объектам от 0% на 10-й до +25% на 30-й минуте (кроме Patron)"]},
+{n:"Haunts и лес",t:"chg",l:["Рост баунти хонтов в минуту 1,08% → 1,5%","Средние хонты: баунти 71 → 85, респаун 290 → 280 с; сложные: респаун 335 → 320 с","Ящики: респаун 180 → 165 с","Haunted Souls закрепляются на 7% быстрее"]},
+{n:"Midboss / Rejuv",t:"chg",l:["Порог рыка и таймер кристалла зависят от перевеса по NW (−15%…+15%): при отставании рык на 10% HP и 6 с, при перевесе — 60% и 9 с, поровну — 30% и 7,5 с","На полосе здоровья Мидбосса появилась отметка порога рыка"]}]},
+{id:"2026-11-27",date:"27.11.2026",title:"Minor Update",src:"https://store.steampowered.com/news/app/1422450/view/680768104678033231",
+summary:"Точечные бафы Apollo и Baba после большого патча 26.11.",
+heroes:[
+{n:"Apollo",t:"buff",l:["Riposte: теперь срабатывает и от ударов ближнего боя","Riposte: откат 22 → 20 с","Riposte T2: длительность дебаффа +1 → +1,25 с"]},
+{n:"Baba",t:"buff",l:["Базовое сопр. пулям −7% → −4%","Threadsap: откат 28 → 26 с, урон духом за пулю 12 + 0,26 → 18 + 0,3","Granny Long Legs: откат 32 → 30 с, тяжёлый удар быстрее на 0,1 с, его масштаб от духа 0,6 → 0,9","Feed The Birds T1: дальность каста +4 → +5 м"]}],
+items:[],
+world:[]},
+{id:"2026-11-26",date:"26.11.2026",title:"Minor Update",src:"https://store.steampowered.com/news/app/1422450/view/680768104678032838",
+summary:"Крупный патч против снежного кома: базовое здоровье −8% с переносом в Boons, новая схема comeback souls, переработка Мидбосса и усиление амплификаторов урона. Переделан Riposte у Apollo, много правок героев и предметов.",
+heroes:[
+{n:"Apollo",t:"chg",l:["Disengaging Sigil: откат 12 → 11 с","Flawless Advance: откат 26 → 30 с, но стартует сразу","Riposte переработан: Pommel Hit больше не обездвиживает и не обезоруживает, бьёт духом 100 + 1,5 за силу духа","Riposte: не срабатывает от пуль, но отражает все пули в окне и весь урон способностей; T1 −8 → −9 с отката; T2: +100 урона и +1 с дебаффа","Itani Lo Sahn: индикатор врагов ниже порога бонусного урона"]},
+{n:"Baba",t:"chg",l:["Threadsap: длительность 16 → 10 с (T2 +8 → +6 с), урон за пулю 8 → 12","Baba's Brew: можно начать на зиплайне","Granny Long Legs: парирование оглушает её, тяжёлый удар на 0,1 с быстрее и не бьёт сквозь стены","Feed The Birds: дальность 18 → 20 м, макс. урон 450 → 650, время до макс. стаков 3,5 → 4 с; трансформацию блокируют неуязвимость и Unstoppable"]},
+{n:"Calico",t:"buff",l:["Leaping Slash: останавливается и бьёт при встрече с героем","Leaping Slash T3: урон +90 → +100, снижение отката при попадании 50% → 60%"]},
+{n:"Deadman Danny",t:"nerf",l:["Strix Salvo: откат 25 → 26 с, масштаб 0,681 → 0,62","Chimera Mk1: радиус взрыва 8 → 6,5 м"]},
+{n:"Graves",t:"nerf",l:["Скорострельность −5%","Скорость 6,7 → 6,5 м/с","Ghouls: −25% урона по объектам"]},
+{n:"Holliday",t:"nerf",l:["Патроны 10 → 8","Урон пули за Boon 1,144 → 1,05","Crackshot: масштаб от духа 1,116 → 0,9"]},
+{n:"Infernus",t:"buff",l:["Napalm: начальный радиус 0,5 → 0,75 м"]},
+{n:"Ivy",t:"chg",l:["Stone Form: T2 теперь +0,75 с оглушения, T3 — −25 с отката (масштаб T3 +1,5 → +1,2)","Air Drop: T1 и T2 поменялись (замедление 32% на 3 с ↔ барьер 300)","Здоровье за Boon −6%"]},
+{n:"Kelvin",t:"nerf",l:["Ice Path: сломанный кусок ломает соседние; T3 масштаб 35% → 30%","Arctic Beam: откат 28 → 29 с, до макс. дебаффа 2 → 2,5 с, масштаб 0,38 → 0,32 (T2 +0,6 → +0,5)"]},
+{n:"Lady Geist",t:"nerf",l:["Essence Bomb: урон 90 → 85 (T2 +50 → +45), масштаб 1,35 → 1,3, взвод 0,65 → 0,8 с, урон себе 30% → 50%"]},
+{n:"Mina",t:"nerf",l:["Реген здоровья 2 → 1,5","Sanguine Retreat T3: дальность +4 → +3 м","Love Bites: масштаб бонуса 1,85 → 1,5, T2 теперь +0,35"]},
+{n:"Mo & Krill",t:"buff",l:["Патроны 20 → 25","Burrow проходит под Luggage Cart"]},
+{n:"Nurse Harrow",t:"nerf",l:["Скорость пули −30%","Leech Therapy: скорость снаряда −15%"]},
+{n:"Paradox",t:"nerf",l:["Kinetic Carbine: макс. урон 125% → 110%, T3 +55% → +40%"]},
+{n:"Rat King",t:"buff",l:["Royal Pestments T2: шанс вернуть пулю 15% → 20%","Rule, Ratannia!: скорость 4 → 5 м/с, подброс на 35% дольше"]},
+{n:"Shiv",t:"nerf",l:["Killing Blow T3: порог здоровья 10% → 8%","Slice and Dice: T2 и T3 поменяны местами"]},
+{n:"Sinclair",t:"buff",l:["Vexing Bolt: больше не снижает урон по объектам"]},
+{n:"Venator",t:"buff",l:["Gutshot: откат 23 → 20 с, исправлено оглушение о стену при взгляде вверх","Hex-Lined Snap Trap: нельзя уничтожить до взвода; T3 усиливает чистый урон"]},
+{n:"Violet",t:"buff",l:["Living Ink: крипы ближнего боя ломают мешающие рисунки (5 ударов, ~5,7 с)","Living Ink T3: урон пуль +30% → +45%"]},
+{n:"Viscous",t:"nerf",l:["10% сопр. хедшотам","Патроны альт. огня 5 → 4"]},
+{n:"Warden",t:"buff",l:["Здоровье за Boon +8%","Willpower T1: ещё +50 барьера","Last Stand: вампиризм по героям 75% → 90%, по остальным 10% → 15%"]},
+{n:"Wraith",t:"nerf",l:["Реген 2 → 1","Скорость 7,2 → 6,8 м/с, спринт 1,6 → 1,2 м/с","Card Trick: генерация карт −20%","Full Auto T3: масштаб +0,045 → +0,03"]}],
+items:[
+{n:"Capacitor",t:"nerf",l:["Урон молнии 43 → 37"]},
+{n:"Dispel Magic",t:"nerf",l:["Откат 45 → 52 с"]},
+{n:"Cheat Death",t:"nerf",l:["Откат 90 → 105 с"]},
+{n:"Spirit Burn",t:"nerf",l:["Длительность дебаффа 8 → 7 с"]},
+{n:"Sharpshooter",t:"nerf",l:["Дальность до падения урона +20% → +18%"]},
+{n:"Express Shot",t:"nerf",l:["Рост урона альт. огня за Boon ~−10%"]},
+{n:"Healing Nova",t:"buff",l:["Масштаб от духа 1,1 → 1,25"]},
+{n:"Indomitable",t:"chg",l:["Блокирует превращение в голубя от Feed The Birds"]},
+{n:"Подсказки",t:"chg",l:["Capacitor, Slowing Hex, Vortex Web и Phantom Strike показывают, какие способности врагов они отменяют","Restorative Locket, Spellslinger и Radiant Regeneration: исправлено, от каких способностей они получают заряды"]}],
+world:[
+{n:"Здоровье и урон",t:"chg",l:["Базовое здоровье героев −8%, перенесено в Boons (на максимуме почти без изменений)","Рост урона пуль за Boon +5% всем, кроме Haze, Holliday, Venator, Vindicta, Warden и Wraith","Амплификаторы и штрафы урона теперь действуют на оружие, ближний бой и дух и складываются с убыванием"]},
+{n:"Экономика",t:"chg",l:["Бонус за первое убийство 125 → 175 душ","Comeback souls ~−5%; игроки выше среднего своей команды отдают до 80% двум беднейшим союзникам (было 70% выше среднего врагов)","Unstable Rift: максимум бонусов при отставании 20% (было 15%)"]},
+{n:"Лейны",t:"chg",l:["Радиус выпадения орбов с крипов 45 → 42 м, радиус подбора орбов −7%","Урон крипов по героям +10%"]},
+{n:"Лес",t:"chg",l:["Обычный ящик: 23 + 1,8/мин → 18 + 2,0/мин душ; тяжёлый: 46 + 3,6/мин → 36 + 4,0/мин","Health Snacks: респаун 180 → 120 с, радиус подбора 3 → 3,5 м","Sinner's Sacrifice: урон за удар 80 → 80 + 1% макс. HP","Постоянные бафы: сопр. пулям и духу 0,5/0,75/1% → 0,5/1/1,5%, дальность 0,25/0,5/0,75% → 0,5/0,75/1%, скорость 0,1/0,2/0,3 → 0,1/0,2/0,4 м"]},
+{n:"Haunts",t:"chg",l:["Баунти −5%, урон способностей +30%, сопр. пулям +5%, духу +10%","Haunted Souls при отставании закрепляются до 75% быстрее (было 50%), максимум при разрыве 20% NW"]},
+{n:"Midboss / Rejuv",t:"chg",l:["HP 15600 + 234/мин → 12500 + 250/мин, урон +30%, порог рыка 25% → 30%","Снижение скорострельности на Мидбосса действует вдвое слабее","Кристалл Rejuv снимает неультимативные дебаффы, баунти за удар по нему делится на всю команду"]},
+{n:"Движение",t:"chg",l:["Неудачные прыжки в воздухе копят сопротивление воздуха для следующего прыжка","Тяжёлый удар сразу завершается, если вас обездвижили или подбросили"]}]}];
+const RUH={"Infernus": "Инфернус", "Seven": "Семь", "Vindicta": "Виндикта", "Lady Geist": "Леди Гайст", "Abrams": "Абрамс", "Wraith": "Тень", "McGinnis": "Макгиннис", "Paradox": "Парадокс", "Dynamo": "Динамо", "Kelvin": "Кельвин", "Haze": "Пелена", "Holliday": "Холлидей", "Bebop": "Бибоп", "Calico": "Калико", "Grey Talon": "Серый Коготь", "Mo & Krill": "Мо и Мелкий", "Shiv": "Заточка", "Ivy": "Плющик", "Warden": "Дозорный", "Yamato": "Ямато", "Lash": "Хлыст", "Viscous": "Вязкус", "Pocket": "Карман", "Mirage": "Мираж", "Vyper": "Гадюка", "Sinclair": "Синклер", "Mina": "Мина", "Drifter": "Скиталец", "Venator": "Венатор", "Victor": "Виктор", "Paige": "Пейдж", "The Doorman": "Швейцар", "Billy": "Билли", "Graves": "Грейвс", "Apollo": "Аполлон", "Deadman Danny": "Дохлый Дэнни", "Rem": "Дрём", "Silver": "Сильвер", "Celeste": "Селеста", "Rat King": "Крысиный король", "Solomon": "Соломон", "Violet": "Виолетта", "Nurse Harrow": "Сестра Хэрроу", "Baba": "Буся"};
+const RUI={"Extended Magazine": "Увеличенный магазин", "Monster Rounds": "Чудовищные патроны", "Cultist Sacrifice": "Жертвенный ритуал", "Tesla Bullets": "Тесла-пули", "Capacitor": "Конденсатор", "Hollow Point": "Разрывник", "Opening Rounds": "Вскрывающие патроны", "High-Velocity Rounds": "Скоростные патроны", "Melee Lifesteal": "Ударная кража здоровья", "Rebuttal": "Отпор", "Counterspell": "Контрчары", "Weighted Shots": "Утяжелённые выстрелы", "Close Quarters": "Ближняя дистанция", "Long Range": "Дальняя дистанция", "Slowing Bullets": "Замедляющие пули", "Inhibitor": "Ограничитель", "Spirit Shredder": "Душегубные пули", "Heroic Aura": "Героическая аура", "Silence Wave": "Волна безмолвия", "Silencer": "Глушитель", "Berserker": "Берсерк", "Frenzy": "Ярость", "Siphon Bullets": "Вытягивающие пули", "Headshot Booster": "Усилитель выстрелов в голову", "Weakening Headshot": "Ослабляющий выстрел в голову", "Sharpshooter": "Прицельная стрельба", "Headhunter": "Охотник за головами", "Spirit Rend": "Спиритический разрыв", "Crippling Headshot": "Калечащий выстрел в голову", "Mystic Shot": "Мистический выстрел", "Lucky Shot": "Удачный выстрел", "Point Blank": "Стрельба в упор", "Toxic Bullets": "Токсичные пули", "Ricochet": "Рикошет", "Extra Health": "Добавочное здоровье", "Bullet Lifesteal": "Пулевая кража здоровья", "Debuff Reducer": "Уменьшитель эффектов", "Dispel Magic": "Развеивание магии", "Spirit Resilience": "Спиритическая стойкость", "Bullet Resilience": "Пулевая стойкость", "Metal Skin": "Металлическая кожа", "Healing Booster": "Усилитель лечения", "Fortitude": "Выдержка", "Leech": "Кровопийца", "Sprint Boots": "Беговые ботинки", "Trophy Collector": "Собиратель трофеев", "Enduring Speed": "Скоростная стойкость", "Stamina Mastery": "Превосходная выносливость", "Rapid Rounds": "Спешная стрельба", "Extra Stamina": "Добавочная выносливость", "Hunter's Aura": "Аура охотника", "Grit": "Крепость", "Weapon Shielding": "Оружейная защита", "Spirit Shielding": "Спиритическая защита", "Battle Vest": "Боевой жилет", "Enchanter's Emblem": "Эмблема заклинателя", "Extra Spirit": "Добавочный спиритизм", "Mystic Regeneration": "Мистическое восстановление", "Improved Spirit": "Улучшенный спиритизм", "Spiritual Overflow": "Спиритическое переполнение", "Return Fire": "Обратный огонь", "Greater Expansion": "Усиленное расширение", "Mystic Expansion": "Мистическое расширение", "Extra Charge": "Добавочные заряды", "Spirit Lifesteal": "Спиритическая кража здоровья", "Bullet Resist Shredder": "Измельчитель пулестойкости", "Mystic Reverb": "Мистический отзвук", "Mystic Burst": "Мистический импульс", "Tankbuster": "Гроза танков", "Mystic Vulnerability": "Мистическая уязвимость", "Healbane": "Гроза целителей", "Mystic Slow": "Мистическое замедление", "Escalating Exposure": "Растущее воздействие", "Rapid Recharge": "Спешные заряды", "Compress Cooldown": "Сжатая перезарядка умения", "Superior Cooldown": "Превосходная перезарядка умений", "Transcendent Cooldown": "Трансцендентная перезарядка", "Slowing Hex": "Замедляющие чары", "Spirit Sap": "Спиритическое истощение", "Focus Lens": "Фокусная линза", "Rusted Barrel": "Ржавый ствол", "Disarming Hex": "Чары обезоруживания", "Rescue Beam": "Спасательный луч", "Decay": "Разложение", "Scourge": "Кара", "Knockdown": "Нокдаун", "Phantom Strike": "Фантомный удар", "Warp Stone": "Камень переноса", "Vortex Web": "Паутинный вихрь", "Refresher": "Обновитель", "Echo Shard": "Осколок эха", "Torment Pulse": "Терзающий пульс", "Cheat Death": "Обман смерти", "Shadow Weave": "Сплетение теней", "Majestic Leap": "Грациозный скачок", "Healing Nova": "Вспышка исцеления", "Restorative Locket": "Живительный медальон", "Healing Rite": "Обряд лечения", "Infuser": "Насытитель", "Guardian Ward": "Заслон стража", "Divine Barrier": "Божественный барьер", "Alchemical Fire": "Алхимический огонь", "Blood Tribute": "Кровавая дань", "Fleetfoot": "Проворная поступь", "Kinetic Dash": "Кинетический рывок", "Arcane Surge": "Колдовской порыв", "Unstoppable": "Неудержимость", "Colossus": "Колосс", "Cold Front": "Холодный фронт", "Arctic Blast": "Арктический взрыв", "Ethereal Shift": "Развоплощение", "Cursed Relic": "Проклятая реликвия", "Duration Extender": "Увеличитель длительности", "Superior Duration": "Превосходная длительность", "Glass Cannon": "Стеклянная пушка", "Fury Trance": "Яростный экстаз", "Vampiric Burst": "Порыв вампиризма", "Lifestrike": "Витальный удар", "Spirit Strike": "Спиритический удар", "Spirit Snatch": "Похищение спиритизма", "Melee Charge": "Удар с зарядом", "Crushing Fists": "Сокрушительные кулаки", "Diviner's Kevlar": "Доспех прорицателя", "Radiant Regeneration": "Сияющее восстановление", "Boundless Spirit": "Безграничный спиритизм", "Burst Fire": "Шквальный огонь", "Extra Regen": "Добавочное восстановление", "Surge of Power": "Прилив мощи", "Suppressor": "Подавитель", "Quicksilver Reload": "Ртутная перезарядка", "Mercurial Magnum": "Ртутный Магнум", "Intensifying Magazine": "Усиливающий магазин", "Escalating Resilience": "Растущая стойкость", "Swift Striker": "Быстрый стрелок", "Veil Walker": "Незримый покров", "Reactive Barrier": "Барьерная реакция", "Indomitable": "Непреклонность", "Restorative Shot": "Живительный выстрел", "Titanic Magazine": "Титанический магазин", "Split Shot": "Веерный выстрел", "Active Reload": "Активная перезарядка", "Magic Carpet": "Ковёр-самолёт", "Spirit Burn": "Спиритический ожог", "Lightning Scroll": "Свиток молнии", "Witchmail": "Ведьмовской доспех", "Healing Tempo": "Целебный темп", "Armor Piercer": "Бронебой", "Plated Armor": "Латная броня", "Spellbreaker": "Разрушитель чар", "Juggernaut": "Громила", "Spellslinger": "Метатель чар", "Stalker": "Преследователь", "Express Shot": "Экспресс-выстрел", "Ballistic Enchantment": "Баллистические чары", "Recharging Rush": "Прилив зарядов", "Golden Goose Egg": "Золотое гусиное яйцо"};
+const RUA={"Napalm": "Напалм", "Flame Dash": "Пламенный рывок", "Afterburn": "Тление", "Concussive Combustion": "Сотрясающий взрыв", "Lightning Ball": "Шаровая молния", "Static Charge": "Статический заряд", "Power Surge": "Скачок напряжения", "Storm Cloud": "Грозовое облако", "Stake": "Кол", "Crow Familiar": "Ворон-фамильяр", "Assassinate": "Контрольный выстрел", "Essence Bomb": "Бомба квинтэссенции", "Life Drain": "Высасывание жизни", "Malice": "Порча", "Soul Exchange": "Обмен душами", "Siphon Life": "Переливание жизни", "Shoulder Charge": "Плечом вперёд", "Infernal Resilience": "Адская устойчивость", "Seismic Impact": "Сейсмический удар", "Card Trick": "Карточный трюк", "Project Mind": "Проекция разума", "Full Auto": "Сверхбыстрая стрельба", "Telekinesis": "Телекинез", "Mini Turret": "Мини-турель", "Medicinal Specter": "Лечебный призрак", "Spectral Wall": "Призрачная стена", "Heavy Barrage": "Тяжёлый обстрел", "Pulse Grenade": "Пульсирующая граната", "Time Wall": "Стена времени", "Kinetic Carbine": "Кинетический карабин", "Paradoxical Swap": "Парадоксальная перестановка", "Kinetic Pulse": "Кинетический импульс", "Quantum Entanglement": "Квантовое запутывание", "Rejuvenating Aurora": "Восстановительное сияние", "Singularity": "Сингулярность", "Frost Grenade": "Леденящая граната", "Ice Path": "Ледяная дорожка", "Arctic Beam": "Арктический луч", "Frozen Shelter": "Ледяное укрытие", "Sleep Dagger": "Усыпляющий кинжал", "Smoke Bomb": "Дымовая шашка", "Fixation": "Пристальный взгляд", "Bullet Dance": "Танец пуль", "Powder Keg": "Пороховая бочка", "Bounce Pad": "Трамплин", "Crackshot": "Меткий глаз", "Spirit Lasso": "Спиритическое лассо", "Exploding Uppercut": "Взрывной апперкот", "Sticky Bomb": "Бомба-липучка", "Grapple Arm": "Рука-захват", "Hyper Beam": "Гиперлуч", "Gloom Bombs": "Бомбы мрака", "Leaping Slash": "Рассекающий рывок", "Return to Shadows": "Возвращение в тени", "Charged Shot": "Заряженный выстрел", "Rain of Arrows": "Дождь из стрел", "Spirit Snare": "Спиритическая ловушка", "Guided Owl": "Управляемая сова", "Burrow": "Зарывание", "Sand Blast": "Песочная волна", "Serrated Knives": "Зазубренные ножи", "Slice and Dice": "Режущий рывок", "Bloodletting": "Кровопускание", "Killing Blow": "Добивающий удар", "Entangling Thorns": "Опутывающие терния", "Kudzu Connection": "Кудзу-связь", "Stone Form": "Каменный облик", "Air Drop": "Поддержка с воздуха", "Alchemical Flask": "Алхимическая колба", "Willpower": "Сила воли", "Binding Word": "Сковывающее слово", "Last Stand": "Последний бой", "Power Slash": "Мощное рассечение", "Flying Slash": "Рассечение в полёте", "Crimson Slash": "Багровое рассечение", "Shadow Transformation": "Превращение в тень", "Ground Strike": "Удар по земле", "Death Slam": "Смертельный бросок", "Splatter": "Брызги", "The Cube": "Куб", "Puddle Punch": "Удар из лужи", "Goo Ball": "Шар из слизи", "Flying Cloak": "Летающий плащ", "Enchanter's Satchel": "Чемодан заклинателя", "Affliction": "Недуг", "Fire Scarabs": "Огненные скарабеи", "Dust Devil": "Пылевой дьявол", "Djinn's Mark": "Метка джинна", "Screwjab Dagger": "Вертящийся кинжал", "Lethal Venom": "Смертельный яд", "Petrifying Bola": "Бола окаменения", "Vexing Bolt": "Досаждающий заряд", "Spectral Assistant": "Призрачный помощник", "Rabbit Hex": "Кроличий сглаз", "Audience Participation": "Участие аудитории", "Sanguine Retreat": "Багровое отступление", "Love Bites": "Любовные укусы", "Nox Nostra": "Владыка ночи", "Stalker's Mark": "Метка преследователя", "Bloodscent": "Запах крови", "Eternal Night": "Вечная ночь", "Consecrating Grenade": "Освящающая граната", "Gutshot": "Разрывной выстрел", "Hex-Lined Snap Trap": "Заколдованный капкан", "Ira Domini": "Гнев Божий", "Pain Battery": "Батарея боли", "Jumpstart": "Прикуривание", "Aura of Suffering": "Аура страдания", "Shocking Reanimation": "Шоковая реанимация", "Bookwyrm": "Книжный змей", "Plot Armor": "Сюжетная броня", "Captivating Read": "Пленяющее чтиво", "Rallying Charge": "Единящее наступление", "Call Bell": "Звонок для вызова", "Doorway": "Дверной портал", "Luggage Cart": "Багажная тележка", "Hotel Guest": "Постоялец отеля", "Bashdown": "Разгром", "Rising Ram": "Рогатый таран", "Chain Gang": "Цепная банда", "Jar of Dead": "Банка мёртвых", "Grasping Hands": "Хватка смерти", "Essence Theft": "Хищение эссенции", "Borrowed Decree": "Загробный договор", "Disengaging Sigil": "Высвобождающий сигил", "Riposte": "Рипост", "Flawless Advance": "Безупречное наступление", "Strix Salvo": "Стригийский залп", "Chimera Mk1": "Химера М1", "Jettison Fuel": "Сброс топлива", "Close The Deal": "Закрыть сделку", "Pillow Toss": "Бой подушками", "Tag Along": "Приятная компания", "Lil Helpers": "Маленькие помощники", "Naptime": "Тихий час", "Slam Fire": "Скоростной огонь", "Boot Kick": "Пинок", "Entangling Bola": "Опутывающая бола", "Lycan Curse": "Ликантропия", "Light Eater": "Дыхание светом", "Dazzling Trick": "Ослепительный трюк", "Radiant Daggers": "Лучезарные кинжалы", "Shining Wonder": "Сияющее чудо", "Scrap Grenade": "Хлам-граната", "Rat Swarm": "Крысиная стая", "Royal Pestments": "Крысолевская мантия", "Rule, Ratannia!": "Правь, Крысания!", "Setup Bishop": "Поставить слона", "Kingside Knight": "Королевский конь", "Rook Battery": "Ладейная батарея", "Develop Queen": "Развить ферзя", "Living Ink": "Живая тушь", "Flow State": "В потоке", "Still Life": "Портрет с натуры", "Abstract Landscape": "Абстрактный пейзаж", "Leech Therapy": "Гирудотерапия", "Wretched Vapors": "Гнусные пары", "Healing Needles": "Лечебные иглы", "Lurking Terrors": "Затаённые ужасы", "Threadsap": "Истощающая нить", "Granny Long Legs": "Длинноногая бабуся", "Baba's Brew": "Бусин отвар", "Feed The Birds": "Птичий корм"};
+const RUALL=Object.assign({},RUA,RUI,RUH);
+const RUKEYS=Object.keys(RUALL).sort((a,b)=>b.length-a.length);
+const RURX=new RegExp("(?<![A-Za-z])("+RUKEYS.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(?![A-Za-z])","g");
+const ru=n=>RUI[n]||RUH[n]||n;
+const tr=s=>String(s).replace(RURX,m=>RUALL[m]||m);
+const COST={1:800,2:1600,3:3200,4:6400};
+const RAW=`Close Quarters|1|P||+20% сопр. ближнему бою|+20% урона оружием по целям ближе 15 м|w
+Extended Magazine|1|P||+30% боезапас, +8% урон оружия|Только статы|w
+Headshot Booster|1|P||+30 здоровья|Следующий хедшот по герою +45 урона, КД 9 с|w
+High-Velocity Rounds|1|P||+45% скорость пули, +8% урон оружия|Только статы|w
+Monster Rounds|1|P||+25% урон по НПС, +25% сопр. пулям НПС, +1 регена вне боя|Для фарма|w
+Rapid Rounds|1|P||+9% скорострельность|Только статы|w
+Restorative Shot|1|P||+6% урон оружия|Следующая пуля лечит: 50 по герою, 20 по НПС/орбу, КД 6 с|w
+Active Reload|2|P||+20% боезапас|Reload в окне мгновенно завершает перезарядку: +25% скорострельность, +16% вампиризм пуль, +0,75 м/с на 7 с, КД 12 с|w
+Fleetfoot|2|A|16 с|+6% урон оружия, +35% слайд, +6% сопр. пулям|Пассив: нет штрафа скорости при стрельбе. Актив: +3 м/с и +40% сопр. замедлению на 5 с|w
+Intensifying Magazine|2|P||+20% боезапас|Урон растёт при непрерывной стрельбе до +45% за 2,5 с|w
+Kinetic Dash|2|P||+1 стамина, +12% восстановл. стамины|После дэш-прыжка +25% скорострельность и 6 временных патронов до 7 с|w
+Long Range|2|P||+8% дальность, +0,75 м/с спринт|+40% урона оружием по целям дальше 15 м|w
+Melee Charge|2|P||+50% дальность тяж. ближнего, +10% урон ближнего, +6% сопр. пулям|Следующий тяжёлый удар +25% урона, КД 5 с|w
+Mystic Shot|2|P||+7 силы духа|Следующая пуля +40 урона духом (+0,9 за силу духа), КД 8 с|w
+Opening Rounds|2|P||+60% скорость пули, +8% урон оружия, +7 силы духа|+25% урона по врагам выше 50% HP|w
+Recharging Rush|2|P||+20% боезапас, +10% урон оружия|200 урона за 3,5 с возвращает по заряду способностям, КД 25 с|w
+Slowing Bullets|2|P||—|Пули копят замедление: −24% скорость, −20% дэш на 3,5 с|w
+Spirit Shredder|2|P||—|Пули: −8% сопр. духу цели на 8 с; вы и союзники +10% вампиризм духа по ней|w
+Split Shot|2|A|27 с|—|5 пуль за выстрел на 5 с; попадание по нескольким героям даёт до 5 стаков +8% урона|w
+Stalker|2|P||−50% шум шагов, +50 здоровья|Урон в 8 м открывает рану: 17 урона духом/с, −6% сопр. пулям, обзор сквозь стены 5 с; +1,5 м/с; КД 6 с|w
+Swift Striker|2|P||+20% скорострельность, +0,75 м/с спринт|Только статы|w
+Titanic Magazine|2|P||+100% боезапас, +14% урон оружия|Только статы|w
+Weakening Headshot|2|P||+60 здоровья|Хедшот: −12% сопр. пулям цели на 12 с|w
+Alchemical Fire|3|A|30 с|+10 силы духа|Колба: зона 10 м на 5 с, 45–95 урона духом/с, −7% сопр. пулям|w
+Ballistic Enchantment|3|P||—|Имбью способности: +22% дальность/радиус; урон героям даёт +20% урона оружия за каждого героя, 20 с|w
+Berserker|3|P||+8% сопр. пулям|+7% урона оружия за каждые 120 полученного урона, до 10 стаков, 10 с|w
+Blood Tribute|3|A||+8% сопр. дебаффам, +8% сопр. духу, +4 регена вне боя|Переключатель: −50 HP/с даёт +35% скорострельность, +35% сопр. дебаффам, +2 м/с|w
+Burst Fire|3|P||+50% слайд, +10% скорострельность|Попадание по герою: +32% скорострельность и +1,25 м/с на 4,5 с, КД 9 с|w
+Cultist Sacrifice|3|A|270 с|+2 регена, +30% урон по НПС, +30% сопр. пулям НПС|Съедает вражеского НПС за 170% душ, баф на 160 с|w
+Escalating Resilience|3|P||+35% боезапас, +75 здоровья, +18% урон оружия|Каждое попадание по герою +2% сопр. пулям на 24 с, до +30%|w
+Express Shot|3|P||+60% скорость пули, +8% урон оружия|Следующая атака — два быстрых выстрела с +125% урона, КД 8 с|w
+Headhunter|3|P||+5% урон оружия, +50 здоровья|Хедшот: +75 урона, лечение 4%, +1,75 м/с на 3 с, КД 8 с|w
+Heroic Aura|3|A|22 с|+1,5 м/с спринт|Пассив: союзники в 35 м +17% сопр. пулям. Актив: +2,25 м/с и +26% скорострельность на 7 с|w
+Hollow Point|3|P||+4,5 регена, +125 здоровья|Выше 65% HP: +35% урона оружия и −10% сопр. пулям цели|w
+Hunter's Aura|3|P||+100 здоровья, +0,75 м/с спринт|Враги в 15 м: −10% сопр. пулям, −15% скорострельность; ×2 против одного героя|w
+Point Blank|3|P||+75 здоровья, +30% сопр. ближнему|В 15 м +50% урона оружием и замедление 20% на 2,5 с|w
+Shadow Weave|3|A|37 с|+5 регена, +2 м/с спринт|Невидимость 13 с, +5 м/с; засада даёт до +50% урона оружия и +25 силы духа|w
+Sharpshooter|3|P||+20% дальность, +25% зум, +60% скорость пули, +10% урон, +1 м/с спринт, −0,7 м/с ход|+60% урона по целям дальше 15 м|w
+Spirit Rend|3|P||+75 здоровья|Как Spirit Shredder; хедшоты ещё −7% сопр. духу, до 4 стаков|w
+Tesla Bullets|3|P||—|15% шанс молнии 33 урона, перескок до 4 раз в 8 м|w
+Toxic Bullets|3|P||—|Кровотечение 1,9% макс. HP/с 4 с и −40% входящему лечению|w
+Weighted Shots|3|P||+30% урон оружия, +22% сопр. дебаффам, −14% восстановл. стамины, −0,5 м/с|Пули копят замедление −24%|w
+Armor Piercer|4|P||+60% скорость пули, +8% урон оружия|60% пуль неуклонимы, пробивают и игнорируют сопр. пулям|w
+Capacitor|4|A|40 с|+5% скорострельность|Пассив: 20% шанс молнии 37 урона, до 6 перескоков. Актив: снаряд 100 урона, замедление до 60%, блок стамины и мобильности|w
+Crippling Headshot|4|P||+125 здоровья|Хедшот: −16% сопр. пулям и духу, −40% лечению на 12 с|w
+Crushing Fists|4|P||+60% дальность тяж. ближнего, +22% урон ближнего, +12% сопр. пулям|Ближние удары возвращают патроны и снимают сопр. пулям; на 6 стаках оглушение 0,75 с|w
+Frenzy|4|P||+160 здоровья, +15% скорострельность, +10% вампиризм пуль|Ниже 50% HP: +40% скорострельность, +40% сопр. дебаффам, +4 м/с на 10 с, КД 16 с|w
+Glass Cannon|4|P||+85% урон оружия, −13% макс. здоровья|Каждое убийство героя +7% скорострельности навсегда, до 8 раз; смерть снимает стак|w
+Lucky Shot|4|P||+30% боезапас|25% шанс +100% урона оружия (без крита)|w
+Ricochet|4|P||+18% скорострельность|Пули рикошетят в 2 врагов в 13 м с 65% урона|w
+Silencer|4|P||+12% сопр. духу|Пули снижают исходящий урон духом на 25% и копят безмолвие|w
+Spellslinger|4|P||+5% сокращение КД способностей|В бою каждый каст: +11% скорострельность и −10% время перезарядки, до 6 стаков|w
+Spiritual Overflow|4|P||+13% длит. способностей, +13% вампиризм духа, +90 здоровья, +8 силы духа|Стрельба заряжает: +25% скорострельность, +30 силы духа, +10% вампиризм духа на 15 с|w
+Extra Health|1|P||+210 здоровья|Только статы|v
+Extra Regen|1|P||Реген здоровья|Постоянная регенерация здоровья|v
+Extra Stamina|1|P||+1 стамина|Дополнительный заряд стамины для рывков|v
+Sprint Boots|1|P||Скорость спринта|Быстрее передвижение вне боя|v
+Melee Lifesteal|1|P||Вампиризм ближнего боя|Ближние удары лечат вас|v
+Rebuttal|1|P||—|Бонус после успешного парирования|v
+Healing Rite|1|A|70 с|—|Реген и скорость спринта цели; сбивается при уроне от врагов. Можно на себя, дальность 30 м|v
+Grit|1|A|60 с|—|Короткий барьер|v
+Bullet Lifesteal|2|P||Вампиризм пуль|Урон пулями лечит вас|v
+Spirit Lifesteal|2|P||Вампиризм духа|Урон способностями лечит вас|v
+Weapon Shielding|2|P||Щит от пуль|Поглощает урон пулями|v
+Spirit Shielding|2|P||Щит от духа|Поглощает урон способностей|v
+Battle Vest|2|P||Сопротивления|Бонус, пока здоровье высокое|v
+Enchanter's Emblem|2|P||Сила духа|Бонус к силе духа, пока здоровье высокое|v
+Debuff Reducer|2|P||Сопр. дебаффам|Дебаффы действуют на вас короче|v
+Healing Booster|2|P||Усиление лечения|Вы получаете больше лечения|v
+Healbane|2|P||—|Ваш урон снижает лечение врагов|v
+Enduring Speed|2|P||Скорость, сопр. замедлению|Замедления действуют слабее|v
+Trophy Collector|2|P||—|Описание будет добавлено|v
+Reactive Barrier|2|P||—|Барьер при попадании под жёсткий контроль|v
+Return Fire|2|A|23 с|—|6,5 с автоматически стреляете в того, кто бьёт вас оружием или способностями|v
+Restorative Locket|2|A|20 с|—|Копит стаки от вражеских способностей в 32 м; тратит их на лечение и до 3 стамины|v
+Guardian Ward|2|A|60 с|—|Барьер и скорость цели, можно на себя; на союзнике откат вдвое меньше, дальность 40 м|v
+Fortitude|3|P||Много здоровья, реген|Улучшение Extra Health|v
+Bullet Resilience|3|P||Сопр. пулям|Сильнее, когда здоровье низкое|v
+Spirit Resilience|3|P||Сопр. духу|Сильнее, когда здоровье низкое|v
+Stamina Mastery|3|P||Стамина, её восстановление|Больше рывков|v
+Counterspell|3|P||—|Срабатывает от парирования|v
+Lifestrike|3|P||—|Ближние удары лечат и усиливаются|v
+Veil Walker|3|P||Щит от пуль|Защитный бонус при передвижении|v
+Dispel Magic|3|A|52 с|—|Снимает все неультимативные дебаффы; если что-то снято — лечение и скорость. Не работает в стане и сне|v
+Metal Skin|3|A|24 с|—|5 с иммунитета к пулям|v
+Rescue Beam|3|A|60 с|—|Лечит союзника и вас на % макс. HP; один раз можно притянуть цель. Дальность 35 м|v
+Warp Stone|3|A|16 с|—|Телепорт вперёд на 11 м и сопр. пулям|v
+Majestic Leap|3|A|45 с|—|Взлёт высоко вверх с барьером; повторное нажатие — быстрое падение|v
+Healing Nova|3|A|60 с|—|Лечит вас и союзников рядом|v
+Fury Trance|3|A|18 с|—|6,5 с: скорострельность, сопр. духу, скорость, без штрафа при стрельбе; но вы под безмолвием и без стамины|v
+Leech|4|P||Вампиризм пуль и духа|Объединяет оба вампиризма|v
+Siphon Bullets|4|P||—|Попадания крадут здоровье у героев|v
+Inhibitor|4|P||—|Снижает урон врагов, по которым вы попадаете|v
+Cheat Death|4|P||—|Ненадолго не даёт умереть|v
+Diviner's Kevlar|4|P||—|Барьер при использовании ультимейта|v
+Witchmail|4|P||Защита от духа|Против героев на способностях|v
+Healing Tempo|4|P||—|Описание будет добавлено|v
+Plated Armor|4|P||Сопр. пулям|Только статы|v
+Spellbreaker|4|P||Защита от духа|Описание будет добавлено|v
+Juggernaut|4|P||Танковые статы|Описание будет добавлено|v
+Phantom Strike|4|A|35 с|—|Телепорт к врагу в 25 м, приземляет его: урон, замедление, обезоруживание|v
+Infuser|4|A|30 с|—|7 с: сила духа и вампиризм духа|v
+Divine Barrier|4|A|55 с|—|Снимает дебаффы (кроме стана), даёт барьер и скорость; на союзнике откат вдвое меньше|v
+Unstoppable|4|A|60 с|—|5,5 с иммунитета к стану, безмолвию, сну, корню и обезоруживанию|v
+Colossus|4|A|37 с|—|7 с: вы больше, сопротивления и урон ближнего боя; враги в 14 м замедлены|v
+Vampiric Burst|4|A|30 с|—|5 с: вампиризм, скорострельность и патроны сверх магазина|v
+Indomitable|4|P||—|Защита от контроля; по патчу 26.11 блокирует трансформацию Baba. Полное описание — в deadlock.wiki|v
+Extra Spirit|1|P||+10 силы духа|Только статы|s
+Mystic Regeneration|1|P||—|Урон духом даёт регенерацию|s
+Mystic Expansion|1|P||+дальность/радиус|Имбью: одна способность бьёт дальше и шире|s
+Extra Charge|1|P||+1 заряд|Для способностей с зарядами|s
+Mystic Burst|1|P||—|Сильный удар духом наносит бонусный урон|s
+Spirit Strike|1|P||—|Ближние удары наносят урон духом|s
+Rusted Barrel|1|A|16 с|—|Враг в 32 м теряет скорострельность и сопр. пулям на 5 с|s
+Golden Goose Egg|1|A||—|Даёт души, пока вы живы; при вылуплении — души и постоянные бафы. Расходуется|s
+Improved Spirit|2|P||Сила духа|Улучшение Extra Spirit|s
+Compress Cooldown|2|P||—|Имбью: меньше откат одной способности|s
+Duration Extender|2|P||—|Имбью: дольше длится одна способность|s
+Quicksilver Reload|2|P||—|Имбью: связь способности и перезарядки|s
+Arcane Surge|2|P||—|После дэш-прыжка следующая способность сильнее|s
+Mystic Vulnerability|2|P||—|Урон духом снижает сопр. духу|s
+Bullet Resist Shredder|2|P||—|Урон духом снижает сопр. пулям|s
+Mystic Slow|2|P||—|Урон духом замедляет|s
+Suppressor|2|P||—|Описание будет добавлено|s
+Slowing Hex|2|A|29 с|—|Замедляет врага в 25 м и блокирует его мобильность на 3,5 с; повышает гравитацию|s
+Spirit Sap|2|A|22 с|—|Враг в 35 м теряет сопр. духу и силу духа на 12 с|s
+Cold Front|2|A|25 с|—|Ледяная волна 10 м: урон духом и замедление|s
+Greater Expansion|3|P||+дальность/радиус|Все способности бьют дальше и шире|s
+Superior Cooldown|3|P||Сокращение откатов|Только статы|s
+Superior Duration|3|P||Длительность|Только статы|s
+Rapid Recharge|3|P||—|Быстрее восстанавливаются заряды|s
+Tankbuster|3|P||—|Доп. урон от макс. HP цели|s
+Torment Pulse|3|P||—|Периодически бьёт врагов рядом|s
+Spirit Snatch|3|P||—|Ближние удары крадут силу духа|s
+Radiant Regeneration|3|P||—|Описание будет добавлено|s
+Surge of Power|3|P||—|Имбью: усиление одной способности|s
+Silence Wave|3|A|42 с|—|Волна до 40 м: урон и безмолвие на 3 с (не прерывает поддержание)|s
+Disarming Hex|3|A|16 с|—|Обезоруживает врага в 32 м на 4,25 с и снижает сопр. пулям|s
+Decay|3|A|30 с|—|12 с урона от текущего HP цели; не убивает|s
+Knockdown|3|A|35 с|—|Через 2 с оглушает цель в 45 м; по летящим дольше|s
+Boundless Spirit|4|P||Много силы духа|Только статы|s
+Transcendent Cooldown|4|P||Сильное сокращение откатов|Только статы|s
+Escalating Exposure|4|P||—|Урон духом копит уязвимость цели|s
+Mystic Reverb|4|P||—|Имбью: способность срабатывает повторно|s
+Mercurial Magnum|4|P||—|Имбью: связь способности и оружия|s
+Spirit Burn|4|P||—|Описание будет добавлено|s
+Lightning Scroll|4|P||—|Срабатывает от ультимейта|s
+Refresher|4|A|300 с|—|Сбрасывает откаты всех способностей и заряды|s
+Echo Shard|4|A|30 с|—|Сбрасывает откат имбью-способности (не ульта)|s
+Ethereal Shift|4|A|37 с|—|4 с неуязвимости|s
+Magic Carpet|4|A|32 с|—|Ковёр уносит вас до 12 с, иммунитет к замедлениям|s
+Arctic Blast|4|A|24 с|—|Ледяной взрыв 16 м: урон, заморозка, затем замедление|s
+Focus Lens|4|A|40 с|—|Безмолвие 4,5 с; часть урона за это время повторно бьёт в конце|s
+Scourge|4|A|35 с|—|Союзник получает сопротивления и ауру урона от макс. HP врагов, 10 с|s
+Vortex Web|4|A|42 с|—|Граната стягивает врагов и накладывает Slowing Hex|s
+Cursed Relic|4|A|55 с|—|3,25 с: безмолвие, обезоруживание, запрет предметов, снятие бафов; ваш урон тоже снижен|s`;
+const SHOP=RAW.split("\n").map(r=>{const a=r.split("|");return{n:a[0],t:+a[1],a:a[2]==="A",cd:a[3],st:a[4],ef:a[5],c:a[6]}});
+const L={buff:"Баф",nerf:"Нерф",chg:"Изм."};let flt="all",tier=new Set(),actOnly=false;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const cur=()=>PATCHES.find(p=>p.id===$("#ps").value)||PATCHES[0];
+function prow(e){const r=el("div","row");r.append(el("div","n",ru(e.n)),el("div","tg "+e.t,L[e.t]));const u=el("ul");e.l.forEach(x=>u.append(el("li",null,tr(x))));r.append(u);return r}
+function renderPatch(){const p=cur(),q=$("#q").value.trim().toLowerCase();$("#sum").textContent=tr(p.summary);
+for(const k of["heroes","items","world"]){const b=$("#"+k);b.replaceChildren();
+const f=p[k].filter(e=>(flt==="all"||e.t===flt)&&(!q||(e.n+" "+ru(e.n)+" "+e.l.join(" ")+" "+tr(e.l.join(" "))).toLowerCase().includes(q)));
+if(!f.length)b.append(el("p","mu","Ничего не найдено."));f.forEach(e=>b.append(prow(e)))}
+$("#foot").textContent="Источники: "+p.src+" · bloxodes.com, dexerto.com, deadlock.wiki (предметы) · deadlock-api.com (статистика сборок) · Винрейты игроков: deadlock-api.com · Данные собирает и обновляет Claude";
+$("#ver").textContent="патч "+p.date+" · "+p.title}
+const CAT={w:"Оружие",v:"Живучесть",s:"Дух"};let cat="";
+const GL={"bullet": "M9 21V9l3-6 3 6v12zM9 13h6", "bullets": "M5 20V10l2-5 2 5v10zM11 20V10l2-5 2 5v10zM17 20V10l2-5 2 5v10z", "mag": "M7 3h10v18H7zM7 8h10M7 13h10M7 18h10", "cross": "M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "target": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2", "bolt": "M13 2L5 13h6l-1 9 8-12h-6z", "flame": "M12 2c2 5 6 7 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z", "drop": "M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z", "snow": "M12 2v20M3 7l18 10M3 17l18-10M9 4l3 3 3-3M9 20l3-3 3 3", "clock": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3", "hour": "M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9", "refresh": "M20 12a8 8 0 1 1-3-6.2M20 4v5h-5", "eye": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6", "mute": "M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6", "nogun": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M5.6 5.6l12.8 12.8", "shield": "M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z", "shieldplus": "M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM12 8v7M8.5 11.5h7", "heart": "M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z", "plus": "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z", "noheal": "M9 3h6v6h6v6h-6v6H9v-6H3V9h6zM3 21L21 3", "fang": "M4 5h16l-3 7-2-3-3 10-3-10-2 3z", "chev": "M4 6l6 6-6 6M12 6l6 6-6 6", "wing": "M3 18c4-1 7-4 9-9 1 4 4 7 9 9M12 9V3", "tele": "M3 12h4M9 12h2M13 12h2M17 12h4M17 8l4 4-4 4", "wisp": "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10zM12 11a2 2 0 1 0 0 4a2 2 0 1 0 0-4", "star": "M12 2l2.5 7H22l-6 4.5 2.3 7.5L12 16.5 5.7 21 8 13.5 2 9h7.5z", "fist": "M6 10V6a2 2 0 0 1 4 0v4M10 9V5a2 2 0 0 1 4 0v4M14 9V6a2 2 0 0 1 4 0v8a7 7 0 0 1-7 7h-1a5 5 0 0 1-5-5v-3a2 2 0 0 1 4 0", "skull": "M5 11a7 7 0 0 1 14 0v4l-2 1v4H7v-4l-2-1zM9 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M15 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M12 16v2", "rings": "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v3M12 20v3", "battery": "M4 7h14v10H4zM18 10h2v4h-2M8 7v10M12 7v10", "egg": "M12 3c4 0 7 7 7 11a7 7 0 0 1-14 0c0-4 3-11 7-11z", "coin": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v10M9 10h6", "vortex": "M12 11a1 1 0 0 1 1 1a2 2 0 0 1-2 2a3 3 0 0 1-3-3a4 4 0 0 1 4-4a5 5 0 0 1 5 5a6 6 0 0 1-6 6a7 7 0 0 1-7-7", "bounce": "M3 6l6 12 6-12 6 12", "split": "M4 12h6M10 12l9-7M10 12h10M10 12l9 7", "aura": "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M3.5 3.5a12 12 0 0 0 0 17M20.5 3.5a12 12 0 0 1 0 17", "mirror": "M4 4v16M8 8l8 4-8 4M16 12h4", "ghost": "M6 21V10a6 6 0 0 1 12 0v11l-2-2-2 2-2-2-2 2-2-2zM10 10v1M14 10v1", "giant": "M12 2a2 2 0 1 0 0 4a2 2 0 1 0 0-4M7 8h10l-1 7h-2l-1 7h-2l-1-7H8z", "wave": "M3 14c3-3 6 3 9 0s6 3 9 0M3 10c3-3 6 3 9 0s6 3 9 0", "hex": "M12 2l8.5 5v10L12 22l-8.5-5V7z", "gem": "M6 3h12l4 6-10 12L2 9zM2 9h20M9 3l3 18M15 3l-3 18", "sun": "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1", "down": "M12 3v14M6 11l6 6 6-6M4 21h16", "trophy": "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8", "scroll": "M6 4h11a2 2 0 0 1 0 4H8v12a2 2 0 0 1-4 0V6a2 2 0 0 1 2-2z", "anchor": "M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 7v14M5 14a7 7 0 0 0 14 0M8 11h8", "claw": "M5 4l6 16M10 3l5 17M15 4l4 14", "locket": "M12 2v4M12 6a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 10v6M9 13h6"};
+const GM=Object.fromEntries("Indomitable:giant;Close Quarters:fist;Extended Magazine:mag;Headshot Booster:cross;High-Velocity Rounds:bullet;Monster Rounds:skull;Rapid Rounds:bullets;Restorative Shot:plus;Active Reload:refresh;Fleetfoot:chev;Intensifying Magazine:mag;Kinetic Dash:tele;Long Range:target;Melee Charge:fist;Mystic Shot:wisp;Opening Rounds:star;Recharging Rush:battery;Slowing Bullets:anchor;Spirit Shredder:claw;Split Shot:split;Stalker:eye;Swift Striker:bullets;Titanic Magazine:mag;Weakening Headshot:cross;Alchemical Fire:flame;Ballistic Enchantment:star;Berserker:claw;Blood Tribute:drop;Burst Fire:bullets;Cultist Sacrifice:coin;Escalating Resilience:shield;Express Shot:bullet;Headhunter:cross;Heroic Aura:aura;Hollow Point:target;Hunter's Aura:aura;Point Blank:target;Shadow Weave:ghost;Sharpshooter:cross;Spirit Rend:claw;Tesla Bullets:bolt;Toxic Bullets:drop;Weighted Shots:anchor;Armor Piercer:bullet;Capacitor:bolt;Crippling Headshot:cross;Crushing Fists:fist;Frenzy:flame;Glass Cannon:gem;Lucky Shot:star;Ricochet:bounce;Silencer:mute;Spellslinger:wisp;Spiritual Overflow:wisp;Extra Health:plus;Extra Regen:heart;Extra Stamina:chev;Sprint Boots:chev;Melee Lifesteal:fang;Rebuttal:mirror;Healing Rite:heart;Grit:shield;Bullet Lifesteal:fang;Spirit Lifesteal:fang;Weapon Shielding:shield;Spirit Shielding:shield;Battle Vest:shield;Enchanter's Emblem:hex;Debuff Reducer:shieldplus;Healing Booster:plus;Healbane:noheal;Enduring Speed:chev;Trophy Collector:trophy;Reactive Barrier:shield;Return Fire:mirror;Restorative Locket:locket;Guardian Ward:shieldplus;Fortitude:plus;Bullet Resilience:shield;Spirit Resilience:shield;Stamina Mastery:chev;Counterspell:mirror;Lifestrike:fist;Veil Walker:ghost;Dispel Magic:sun;Metal Skin:shield;Rescue Beam:heart;Warp Stone:tele;Majestic Leap:wing;Healing Nova:aura;Fury Trance:flame;Leech:fang;Siphon Bullets:fang;Inhibitor:nogun;Cheat Death:skull;Diviner's Kevlar:shield;Witchmail:hex;Healing Tempo:heart;Plated Armor:shield;Spellbreaker:mirror;Juggernaut:giant;Phantom Strike:ghost;Infuser:wisp;Divine Barrier:shieldplus;Unstoppable:giant;Colossus:giant;Vampiric Burst:fang;Extra Spirit:wisp;Mystic Regeneration:heart;Mystic Expansion:rings;Extra Charge:battery;Mystic Burst:star;Spirit Strike:fist;Rusted Barrel:nogun;Golden Goose Egg:egg;Improved Spirit:wisp;Compress Cooldown:clock;Duration Extender:hour;Quicksilver Reload:refresh;Arcane Surge:tele;Mystic Vulnerability:claw;Bullet Resist Shredder:claw;Mystic Slow:anchor;Suppressor:mute;Slowing Hex:anchor;Spirit Sap:drop;Cold Front:snow;Greater Expansion:rings;Superior Cooldown:clock;Superior Duration:hour;Rapid Recharge:battery;Tankbuster:target;Torment Pulse:aura;Spirit Snatch:fist;Radiant Regeneration:sun;Surge of Power:bolt;Silence Wave:mute;Disarming Hex:nogun;Decay:skull;Knockdown:down;Boundless Spirit:wisp;Transcendent Cooldown:clock;Escalating Exposure:eye;Mystic Reverb:rings;Mercurial Magnum:bullet;Spirit Burn:flame;Lightning Scroll:scroll;Refresher:refresh;Echo Shard:gem;Ethereal Shift:ghost;Magic Carpet:wave;Arctic Blast:snow;Focus Lens:eye;Scourge:skull;Vortex Web:vortex;Cursed Relic:hex".split(";").map(x=>x.split(":")));
+const NS="http://www.w3.org/2000/svg";
+function svgEl(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e}
+function icon(i){const col="var(--c"+i.c+")",g=GL[GM[i.n]]||GL.gem;
+const s=svgEl("svg",{viewBox:"0 0 52 52",class:"ic",role:"img","aria-label":i.n});
+s.append(svgEl("rect",{x:2,y:2,width:48,height:48,rx:i.a?24:5,fill:"var(--ib)",stroke:col,"stroke-width":2}));
+s.append(svgEl("rect",{x:6,y:6,width:40,height:40,rx:i.a?20:3,fill:col,"fill-opacity":.16}));
+const gp=svgEl("g",{transform:"translate(12 8.5) scale(1.17)"});gp.append(svgEl("path",{d:g,fill:"none",stroke:col,"stroke-width":2,"stroke-linecap":"round","stroke-linejoin":"round"}));s.append(gp);
+for(let k=0;k<i.t;k++)s.append(svgEl("rect",{x:26-i.t*3.5+k*7+1,y:41,width:5,height:3,fill:col}));
+return s}
+function hist(n){const out=[];PATCHES.forEach(p=>(p.items||[]).forEach(e=>{if(e.n===n)out.push({p,e})}));return out}
+let chOnly=false;
+function renderShop(){const q=$("#sq").value.trim().toLowerCase(),b=$("#slist");b.replaceChildren();
+const f=SHOP.filter(i=>(!cat||i.c===cat)&&(!tier.size||tier.has(i.t))&&(!actOnly||i.a)&&(!chOnly||hist(i.n).length)&&(!q||(i.n+" "+ru(i.n)+" "+i.st+" "+i.ef).toLowerCase().includes(q)));
+const tot=SHOP.filter(i=>!cat||i.c===cat).length;
+$("#sinfo").textContent=(cat?CAT[cat]:"Все категории")+": показано "+f.length+" из "+tot+". Названия — как в русской версии игры. Цены по состоянию на ноябрь 2026. Круглая рамка — активный предмет. Под предметом — его изменения в патчах (по официальным заметкам Valve). Нажмите на название, чтобы открыть предмет в deadlock.wiki.";
+if(!f.length)b.append(el("p","mu","Ничего не найдено."));
+f.forEach(i=>{const r=el("div","it");r.append(icon(i));const H=hist(i.n);
+const n=el("div","n"),lk=el("a",null,ru(i.n)+" ↗");lk.href="https://deadlock.wiki/Special:Search?go=Go&search="+encodeURIComponent(i.n);lk.target="_blank";lk.rel="noopener";lk.title=i.n+" — открыть в deadlock.wiki";n.append(lk,el("i",null,i.n+" · "+CAT[i.c]+" · T"+i.t+" · "+(i.a?"актив"+(i.cd?" · КД "+i.cd:""):"пассив")));
+if(H.length&&H[0].p===PATCHES[0]){const bd=el("span","pt "+H[0].e.t,L[H[0].e.t]+" "+H[0].p.date);bd.style.marginTop="4px";bd.style.display="inline-block";n.append(bd)}
+r.append(n);const d=el("div");if(i.st&&i.st!=="—")d.append(el("div","st",tr(i.st)));d.append(el("div","ef",tr(i.ef)));
+if(H.length){const hb=el("div","hx");hb.append(el("div","hxh","Изменения в патчах"));H.forEach(({p,e})=>{const row=el("div","hxr");row.append(el("span","hxd",p.date),el("span","tg "+e.t,L[e.t]));const ul=el("ul");e.l.forEach(x=>ul.append(el("li",null,tr(x))));row.append(ul);hb.append(row)});d.append(hb)}
+r.append(d,el("div","c",COST[i.t]));b.append(r)})}
+$$("[data-ty]").forEach(b=>b.onclick=()=>{cat=b.dataset.ty;$$("[data-ty]").forEach(x=>x.classList.toggle("on",x===b));renderShop()});
+const HEROES=`Abrams|brawler|91|12847|50.8|Close Quarters~93~51.1,Melee Lifesteal~77~50.6,Restorative Shot~73~51.0,Monster Rounds~19~49.4|Melee Charge~97~51.0,Stalker~82~50.8,Bullet Resist Shredder~75~51.4,Battle Vest~64~51.0|Hunter's Aura~86~51.9,Warp Stone~64~51.5,Phantom Strike~56~57.3,Crushing Fists~37~58.9|Spellbreaker~15~59.4,Juggernaut~14~58.0
+Apollo|assassin|91|7113|50.6|Mystic Burst~95~50.8,Extra Spirit~95~50.6,Mystic Expansion~90~51.1,Extra Regen~17~50.0|Improved Spirit~96~50.5,Healbane~76~51.3,Spirit Lifesteal~71~51.9,Compress Cooldown~58~50.7|Tankbuster~80~51.2,Superior Cooldown~71~52.5,Boundless Spirit~87~51.5,Spirit Burn~35~57.9|Transcendent Cooldown~8~59.7,Warp Stone~11~57.2
+Baba|mystic|91|2432|53.3|Extra Charge~99~53.3,Mystic Expansion~69~55.3,Mystic Regeneration~69~54.4,Grit~63~53.9|Reactive Barrier~72~54.7,Duration Extender~70~54.5,Mystic Vulnerability~61~55.2,Healbane~44~57.8|Superior Duration~76~55.0,Bullet Resilience~59~54.9,Escalating Exposure~47~59.0,Indomitable~20~61.5|Transcendent Cooldown~8~62.1,Spirit Snatch~17~60.8
+Bebop|brawler|91|16464|49.1|Spirit Strike~86~49.3,Headshot Booster~69~50.2,Sprint Boots~68~49.5,Extra Regen~43~49.1|Enduring Speed~71~50.5,Stalker~64~50.0,Slowing Hex~56~49.7,Battle Vest~34~49.8|Spirit Snatch~80~49.8,Headhunter~65~50.5,Siphon Bullets~29~56.9,Juggernaut~18~55.3|Crippling Headshot~11~58.6,Witchmail~10~55.5
+Billy|brawler|91|10144|50.3|Close Quarters~92~50.3,Melee Lifesteal~89~50.4,Monster Rounds~85~50.2,Spirit Strike~73~50.3|Battle Vest~79~50.5,Stalker~72~50.8,Melee Charge~66~53.2,Bullet Resist Shredder~48~51.4|Spirit Snatch~91~51.1,Cultist Sacrifice~75~50.2,Crushing Fists~50~59.3,Plated Armor~17~55.5|Colossus~15~60.5,Greater Expansion~29~60.2
+Calico|assassin|91|10064|50.3|Melee Lifesteal~99~50.3,Spirit Strike~93~50.5,Sprint Boots~77~50.5,Close Quarters~57~51.2|Stalker~97~50.3,Cold Front~83~50.8,Enduring Speed~56~51.0,Melee Charge~42~52.0|Spirit Snatch~92~50.6,Hunter's Aura~71~51.5,Arctic Blast~73~53.6,Crushing Fists~25~59.7|Spirit Burn~8~62.4,Escalating Exposure~11~61.3
+Celeste|mystic|91|6627|50.6|High-Velocity Rounds~98~50.8,Mystic Expansion~95~50.8,Extra Regen~85~51.3,Mystic Burst~79~51.0|Opening Rounds~87~51.2,Healbane~81~51.5,Spirit Shielding~81~51.3,Spirit Lifesteal~69~53.8|Greater Expansion~90~51.8,Torment Pulse~89~51.4,Spellslinger~44~57.2,Escalating Exposure~34~56.3|Leech~17~61.5,Boundless Spirit~9~57.5
+Deadman Danny|marksman|91|4075|46.9|High-Velocity Rounds~99~46.9,Mystic Burst~87~46.7,Extra Spirit~83~47.0,Mystic Expansion~81~47.2|Improved Spirit~90~46.6,Opening Rounds~85~47.7,Reactive Barrier~66~47.6,Compress Cooldown~50~48.2|Tankbuster~88~47.1,Greater Expansion~74~48.7,Boundless Spirit~56~51.7,Spirit Burn~26~52.9|Spiritual Overflow~8~57.1,Indomitable~20~51.8
+Drifter|assassin|91|15663|50.2|Spirit Strike~84~50.6,Melee Lifesteal~83~50.5,Sprint Boots~56~50.5,Close Quarters~50~51.0|Stalker~97~50.3,Bullet Resist Shredder~55~51.5,Melee Charge~52~51.0,Battle Vest~46~51.1|Spirit Snatch~85~50.6,Hunter's Aura~61~52.7,Spirit Burn~22~58.3,Silencer~12~61.0|Vampiric Burst~8~58.3,Spellbreaker~9~57.4
+Dynamo|healer|91|7887|53.4|Mystic Expansion~85~54.0,Extra Charge~71~53.1,Sprint Boots~64~53.7,Extra Stamina~48~54.7|Compress Cooldown~72~53.7,Duration Extender~71~54.2,Arcane Surge~59~53.9,Trophy Collector~52~54.1|Warp Stone~77~53.6,Superior Cooldown~60~56.2,Refresher~67~55.9,Unstoppable~51~55.3|Transcendent Cooldown~30~62.7,Cheat Death~10~62.1
+Graves|mystic|91|6818|52.5|Restorative Shot~97~52.6,Extra Stamina~92~52.6,Extra Spirit~82~52.8,Grit~77~52.9|Improved Spirit~80~53.7,Mystic Vulnerability~62~55.4,Spirit Lifesteal~61~56.4,Mystic Shot~55~53.6|Toxic Bullets~88~53.4,Tesla Bullets~79~53.1,Escalating Exposure~48~59.5,Capacitor~45~56.2|Siphon Bullets~16~61.3,Spiritual Overflow~30~61.3
+Grey Talon|mystic|91|7617|45.7|Mystic Burst~95~45.6,Extra Charge~94~45.6,Extra Spirit~83~45.6,Extra Stamina~78~45.8|Improved Spirit~89~45.6,Compress Cooldown~71~45.5,Recharging Rush~70~47.0,Enchanter's Emblem~60~45.2|Rapid Recharge~90~45.9,Tankbuster~88~46.2,Boundless Spirit~74~49.2,Spirit Burn~45~54.2|Mystic Reverb~29~57.5,Indomitable~8~57.2
+Haze|assassin|91|19220|51.8|Rapid Rounds~93~52.0,Extra Spirit~89~52.3,Extra Health~55~51.1,Sprint Boots~31~52.1|Swift Striker~98~51.9,Active Reload~74~51.1,Bullet Resist Shredder~69~53.4,Bullet Lifesteal~54~52.9|Surge of Power~83~52.5,Burst Fire~83~53.1,Capacitor~47~55.2,Ricochet~45~54.7|Mercurial Magnum~9~67.1,Silencer~31~62.7
+Holliday|marksman|91|9441|50.6|Extra Charge~100~50.5,Extra Stamina~69~50.3,Extra Spirit~44~49.7,High-Velocity Rounds~41~51.5|Recharging Rush~89~50.9,Swift Striker~47~51.1,Battle Vest~44~51.6,Improved Spirit~42~50.3|Rapid Recharge~99~50.6,Stamina Mastery~68~50.4,Boundless Spirit~23~55.3,Lucky Shot~15~57.8|Spirit Burn~10~60.9,Spellslinger~12~60.2
+Infernus|mystic|91|9373|47.9|Extra Spirit~94~48.1,Rapid Rounds~80~48.1,Extended Magazine~77~48.4,Extra Charge~33~48.7|Improved Spirit~97~48.0,Spirit Lifesteal~86~48.4,Mystic Vulnerability~84~48.9,Titanic Magazine~80~49.0|Toxic Bullets~79~48.4,Superior Duration~79~49.3,Escalating Exposure~68~52.4,Spiritual Overflow~43~53.1|Unstoppable~8~55.2,Ricochet~32~54.5
+Ivy|healer|91|9032|50.4|Extended Magazine~72~50.7,Monster Rounds~45~49.2,Mystic Expansion~42~51.4,Extra Charge~31~50.8|Titanic Magazine~73~50.6,Active Reload~51~50.3,Healbane~44~50.5,Bullet Resist Shredder~36~51.5|Tesla Bullets~68~50.8,Greater Expansion~35~53.1,Capacitor~49~50.3,Healing Tempo~23~57.5|Boundless Spirit~16~58.2,Escalating Exposure~17~57.3
+Kelvin|healer|91|5844|50.4|Extra Charge~94~50.4,Extra Spirit~85~50.4,Mystic Expansion~69~51.8,Sprint Boots~63~51.4|Improved Spirit~86~50.8,Healbane~77~51.0,Mystic Vulnerability~68~52.0,Enchanter's Emblem~67~51.4|Rapid Recharge~76~51.9,Superior Cooldown~62~55.0,Boundless Spirit~58~55.5,Escalating Exposure~56~55.3|Mystic Reverb~11~61.9,Spirit Burn~30~61.0
+Lady Geist|mystic|91|7107|51.5|Mystic Burst~93~52.0,Mystic Expansion~92~51.8,Extra Regen~75~52.4,Monster Rounds~55~51.3|Spirit Lifesteal~90~52.6,Compress Cooldown~82~52.3,Mystic Vulnerability~76~53.2,Healbane~75~52.9|Tankbuster~86~52.5,Warp Stone~66~54.2,Mystic Reverb~76~53.2,Spirit Burn~48~58.1|Cheat Death~16~59.6,Boundless Spirit~18~57.9
+Lash|assassin|91|16048|53.2|Mystic Burst~100~53.3,Extra Charge~99~53.3,Headshot Booster~82~53.3,Extra Stamina~74~53.3|Quicksilver Reload~85~53.4,Improved Spirit~64~52.1,Healbane~52~52.8,Recharging Rush~35~55.8|Tankbuster~90~53.9,Stamina Mastery~77~54.0,Boundless Spirit~38~56.1,Refresher~33~45.7|Crippling Headshot~9~65.4,Mystic Reverb~11~65.0
+McGinnis|mystic|91|5095|53.6|Extra Charge~71~54.7,Mystic Expansion~62~55.7,Monster Rounds~57~53.4,Extra Stamina~46~54.1|Mystic Vulnerability~70~55.0,Intensifying Magazine~61~53.5,Healbane~57~54.6,Mystic Slow~53~56.0|Rapid Recharge~55~55.1,Heroic Aura~49~56.3,Escalating Exposure~64~56.3,Boundless Spirit~23~59.5|Superior Duration~14~63.1,Spirit Burn~16~61.1
+Mina|mystic|91|11468|46.2|Mystic Burst~100~46.2,Extra Spirit~100~46.2,Extra Stamina~96~46.5,Mystic Expansion~94~46.6|Quicksilver Reload~100~46.2,Improved Spirit~100~46.2,Spirit Shredder~70~47.3,Swift Striker~38~45.5|Stamina Mastery~98~46.4,Tankbuster~98~46.4,Boundless Spirit~85~48.9,Spirit Burn~72~52.2|Cheat Death~10~60.4,Ethereal Shift~16~59.0
+Mirage|assassin|91|3506|46.1|Mystic Regeneration~94~45.8,Extended Magazine~65~46.8,Monster Rounds~38~45.4,Extra Spirit~27~48.1|Compress Cooldown~88~46.6,Titanic Magazine~85~46.9,Healbane~81~46.0,Mystic Vulnerability~81~46.8|Toxic Bullets~94~46.8,Dispel Magic~80~45.9,Ricochet~83~49.1,Escalating Exposure~65~49.7|Diviner's Kevlar~9~64.1,Spiritual Overflow~9~60.4
+Mo & Krill|brawler|91|5331|47.6|Mystic Burst~97~47.7,Sprint Boots~73~48.2,Extra Spirit~34~48.5,Mystic Expansion~31~47.4|Quicksilver Reload~86~47.6,Healbane~71~49.3,Cold Front~68~48.6,Compress Cooldown~58~49.7|Torment Pulse~89~48.7,Superior Cooldown~64~51.1,Phantom Strike~27~52.2,Arctic Blast~26~56.1|Escalating Exposure~15~61.9,Transcendent Cooldown~23~58.6
+Nurse Harrow|healer|91|5906|50.9|Extended Magazine~85~50.8,Extra Stamina~82~51.6,Mystic Expansion~59~50.1,Extra Spirit~43~53.0|Titanic Magazine~94~50.9,Kinetic Dash~75~51.0,Arcane Surge~73~51.5,Healing Booster~70~50.9|Superior Duration~57~52.9,Toxic Bullets~34~50.6,Healing Tempo~30~55.1,Cheat Death~21~56.6|Spiritual Overflow~10~58.9,Boundless Spirit~18~57.3
+Paige|healer|91|9790|52.7|High-Velocity Rounds~93~52.9,Mystic Expansion~88~53.0,Grit~83~53.2,Extra Charge~61~52.6|Guardian Ward~84~53.5,Opening Rounds~80~53.2,Slowing Hex~67~53.2,Trophy Collector~52~53.4|Greater Expansion~66~55.3,Superior Cooldown~56~55.6,Divine Barrier~50~57.6,Vortex Web~41~55.1|Boundless Spirit~20~59.4,Spirit Burn~13~59.4
+Paradox|marksman|91|12027|47.8|High-Velocity Rounds~79~47.9,Mystic Burst~70~47.7,Restorative Shot~69~48.0,Extra Stamina~41~47.2|Battle Vest~79~48.2,Long Range~73~47.9,Opening Rounds~62~48.1,Compress Cooldown~60~48.6|Tankbuster~79~48.8,Sharpshooter~76~47.7,Mystic Reverb~50~54.3,Spirit Burn~27~58.3|Crippling Headshot~9~56.3,Transcendent Cooldown~10~56.2
+Pocket|assassin|91|7910|45.4|Mystic Burst~98~45.5,Mystic Expansion~78~47.1,Monster Rounds~76~44.9,Restorative Shot~54~45.0|Compress Cooldown~72~45.7,Cold Front~65~46.7,Swift Striker~60~44.7,Duration Extender~57~46.2|Tankbuster~95~46.0,Superior Cooldown~88~46.4,Spirit Burn~79~48.5,Transcendent Cooldown~34~54.1|Cheat Death~15~60.1,Arctic Blast~15~57.1
+Rat King|brawler|91|3635|49.5|Extra Health~91~49.5,Monster Rounds~79~49.6,High-Velocity Rounds~74~49.6,Sprint Boots~67~50.1|Enduring Speed~82~49.9,Opening Rounds~68~49.8,Swift Striker~53~49.5,Fleetfoot~52~50.1|Fortitude~89~49.8,Berserker~65~51.3,Juggernaut~40~52.0,Siphon Bullets~36~57.3|Spellslinger~12~64.2,Transcendent Cooldown~13~59.1
+Rem|healer|91|4741|47.0|Extra Charge~90~47.3,Grit~79~47.6,Extra Spirit~73~48.9,High-Velocity Rounds~55~46.9|Healing Booster~87~47.5,Guardian Ward~80~47.9,Improved Spirit~68~49.8,Opening Rounds~49~46.8|Superior Cooldown~48~51.1,Rapid Recharge~41~48.8,Divine Barrier~58~52.8,Cursed Relic~44~49.0|Cheat Death~11~59.2,Boundless Spirit~26~57.9
+Seven|mystic|91|10346|54.5|Monster Rounds~92~54.7,Extra Stamina~58~55.5,Extra Spirit~32~55.3,Extended Magazine~30~54.9|Mystic Vulnerability~93~54.7,Healbane~82~55.3,Spirit Lifesteal~81~55.9,Arcane Surge~78~54.8|Cultist Sacrifice~84~54.9,Superior Duration~53~56.2,Escalating Exposure~94~55.7,Unstoppable~47~56.2|Spirit Burn~12~62.4,Lightning Scroll~9~61.8
+Shiv|brawler|91|16549|49.3|Restorative Shot~88~49.5,Close Quarters~65~49.4,Extra Charge~43~48.9,High-Velocity Rounds~34~50.2|Healbane~89~49.6,Cold Front~69~50.2,Battle Vest~65~49.1,Enchanter's Emblem~40~49.9|Dispel Magic~70~49.5,Decay~59~48.8,Arctic Blast~46~53.7,Plated Armor~23~53.6|Lucky Shot~12~62.4,Mystic Reverb~8~59.9
+Silver|brawler|91|7385|48.9|Restorative Shot~92~49.0,Melee Lifesteal~90~49.1,Close Quarters~86~49.4,Grit~22~48.8|Stalker~95~49.0,Battle Vest~59~49.1,Debuff Reducer~46~52.4,Slowing Bullets~44~50.3|Hunter's Aura~83~49.5,Spirit Resilience~58~49.7,Unstoppable~30~56.6,Arctic Blast~22~52.3|Frenzy~11~64.5,Silencer~9~60.7
+Sinclair|mystic|91|4035|47.1|Extra Charge~85~47.3,Mystic Expansion~83~48.0,Extra Spirit~68~46.8,Mystic Burst~43~48.2|Enchanter's Emblem~69~47.7,Improved Spirit~68~46.7,Duration Extender~44~47.2,Compress Cooldown~42~49.7|Rapid Recharge~82~47.6,Greater Expansion~70~48.2,Boundless Spirit~52~48.9,Spirit Burn~32~55.0|Escalating Exposure~20~57.4,Magic Carpet~13~56.9
+Solomon|mystic|91|3076|51.1|Extra Spirit~96~51.6,Mystic Expansion~95~50.8,Mystic Burst~81~51.0,Extra Stamina~59~51.2|Improved Spirit~96~51.2,Compress Cooldown~82~51.5,Mystic Vulnerability~58~51.5,Enchanter's Emblem~53~52.7|Superior Cooldown~93~51.7,Greater Expansion~90~50.7,Boundless Spirit~74~53.5,Spirit Burn~40~54.6|Magic Carpet~18~62.1,Mystic Reverb~10~60.3
+The Doorman|mystic|91|4530|47.0|Mystic Expansion~89~47.3,Mystic Burst~79~47.6,Extra Charge~75~47.4,High-Velocity Rounds~59~46.8|Slowing Hex~68~45.4,Opening Rounds~55~47.6,Improved Spirit~51~48.8,Trophy Collector~37~47.2|Greater Expansion~69~48.8,Tankbuster~65~49.7,Vortex Web~54~45.2,Cheat Death~42~50.8|Mystic Reverb~10~60.8,Spirit Burn~20~58.2
+Venator|marksman|91|12791|46.3|Restorative Shot~92~46.3,Close Quarters~81~46.4,Monster Rounds~73~46.0,Extended Magazine~54~46.6|Battle Vest~92~46.5,Fleetfoot~67~47.3,Swift Striker~62~46.8,Enduring Speed~61~47.3|Cultist Sacrifice~72~46.2,Spirit Resilience~66~48.3,Silencer~39~53.8,Vampiric Burst~27~53.2|Spellslinger~12~55.4,Lucky Shot~26~54.5
+Victor|brawler|91|4716|50.7|Extra Spirit~82~50.8,Mystic Expansion~73~51.7,Sprint Boots~66~51.9,Monster Rounds~24~49.2|Enduring Speed~89~51.3,Spirit Lifesteal~89~51.3,Mystic Vulnerability~82~50.8,Improved Spirit~79~51.0|Torment Pulse~75~51.9,Superior Cooldown~50~56.8,Infuser~79~51.9,Escalating Exposure~78~53.3|Transcendent Cooldown~23~66.2,Boundless Spirit~11~64.8
+Vindicta|marksman|91|11158|51.3|Extra Charge~98~51.3,High-Velocity Rounds~88~51.6,Extra Spirit~73~50.9,Rapid Rounds~68~51.7|Long Range~81~51.6,Swift Striker~80~51.7,Opening Rounds~65~51.0,Improved Spirit~59~51.0|Rapid Recharge~94~51.1,Sharpshooter~85~51.9,Vampiric Burst~25~58.4,Spellslinger~19~60.4|Lucky Shot~9~60.8,Spiritual Overflow~12~60.6
+Violet|mystic|91|4869|50.8|Extra Charge~99~50.9,Extra Spirit~86~51.1,Grit~84~50.7,Restorative Shot~63~50.5|Improved Spirit~88~51.5,Spirit Shielding~79~51.3,Mystic Shot~73~51.4,Healbane~59~51.6|Rapid Recharge~93~51.2,Tankbuster~47~53.3,Boundless Spirit~53~55.5,Arctic Blast~30~52.9|Spiritual Overflow~13~60.9,Escalating Exposure~8~60.0
+Viscous|brawler|91|4955|47.7|Mystic Burst~94~47.7,Mystic Expansion~78~48.3,High-Velocity Rounds~71~47.8,Spirit Strike~57~49.3|Mystic Shot~58~47.8,Compress Cooldown~57~49.7,Improved Spirit~53~48.1,Arcane Surge~51~48.8|Tankbuster~79~48.0,Superior Cooldown~62~50.3,Boundless Spirit~32~52.8,Transcendent Cooldown~23~55.0|Diviner's Kevlar~15~57.4,Mystic Reverb~10~55.7
+Vyper|assassin|91|5945|52.9|Close Quarters~93~53.0,Rapid Rounds~89~53.5,Extra Spirit~68~51.6,Extra Stamina~45~54.5|Split Shot~89~53.1,Quicksilver Reload~79~52.8,Battle Vest~58~55.2,Improved Spirit~56~52.3|Burst Fire~97~53.4,Tesla Bullets~64~53.5,Mercurial Magnum~74~55.3,Unstoppable~44~58.8|Silencer~20~65.3,Lucky Shot~15~64.0
+Warden|brawler|91|12500|52.5|High-Velocity Rounds~96~52.4,Extended Magazine~80~53.1,Rapid Rounds~77~53.2,Sprint Boots~55~54.4|Quicksilver Reload~96~52.6,Opening Rounds~94~52.5,Titanic Magazine~92~52.8,Fleetfoot~91~53.5|Spirit Resilience~60~54.6,Fortitude~52~53.9,Mercurial Magnum~92~53.8,Spiritual Overflow~63~59.1|Diviner's Kevlar~9~61.6,Siphon Bullets~9~61.0
+Wraith|marksman|91|8192|46.6|Monster Rounds~94~46.5,Rapid Rounds~88~46.7,Extra Spirit~80~46.7,Extra Health~32~46.6|Quicksilver Reload~100~46.6,Swift Striker~85~46.6,Improved Spirit~53~48.7,Spirit Lifesteal~44~51.5|Tesla Bullets~88~46.9,Dispel Magic~82~47.4,Capacitor~58~48.4,Mercurial Magnum~57~52.0|Cheat Death~27~62.1,Silencer~9~58.8
+Yamato|assassin|91|8604|50.3|Spirit Strike~92~50.2,Restorative Shot~85~50.5,Melee Lifesteal~69~50.8,Extra Spirit~58~50.6|Healbane~85~50.9,Mystic Shot~76~50.5,Improved Spirit~75~50.3,Stalker~70~50.5|Spirit Snatch~93~50.4,Tankbuster~52~53.7,Boundless Spirit~64~53.0,Mystic Reverb~29~61.1|Refresher~15~62.5,Spirit Burn~10~61.7`.split("\n").map(r=>{const a=r.split("|");const P=x=>x?x.split(",").map(e=>{const [n,b,w]=e.split("~");return{n,b:+b,w:+w}}):[];return{n:a[0],r:a[1],m:+a[3],wr:+a[4],b:[P(a[5]),P(a[6]),P(a[7])],sit:P(a[8])}});
+const BY=Object.fromEntries(SHOP.map(i=>[i.n,i]));
+const RL={assassin:["Ассасин","--nerf"],brawler:["Боец","--cw"],marksman:["Стрелок","--cv"],mystic:["Мистик","--cs"],healer:["Хилер","--buff"]};
+let role="";
+function lean(h){const c={w:0,v:0,s:0};h.b.flat().forEach(e=>{const i=BY[e.n];if(i)c[i.c]++});const t=c.w+c.v+c.s||1;
+const top=Object.entries(c).sort((x,y)=>y[1]-x[1]);const nm={w:"оружие",v:"живучесть",s:"дух"};
+return top[0][1]/t>=.55?"Упор на "+nm[top[0][0]]:"Гибрид: "+nm[top[0][0]]+" + "+nm[top[1][0]]}
+function bi(e){const it=BY[e.n];const r=el("div","bi");if(it){const ic=icon(it);ic.setAttribute("class","ic sm");r.append(ic)}
+const t=el("span","bn",ru(e.n));t.title=e.n;r.append(t,el("span","bs",e.b+"% · "+e.w.toFixed(1)+"%"));return r}
+function renderHeroes(){const q=$("#hq").value.trim().toLowerCase(),g=$("#hgrid");g.replaceChildren();const p=cur();
+const list=HEROES.filter(h=>(!role||h.r===role)&&(!q||(h.n+" "+ru(h.n)+" "+h.b.flat().map(e=>e.n+" "+ru(e.n)).join(" ")).toLowerCase().includes(q)));
+if(!list.length)g.append(el("p","mu","Ничего не найдено."));
+list.forEach(h=>{const c=el("article","hc");const rl=RL[h.r]||["?","--mu"];c.style.setProperty("--rc","var("+rl[1]+")");
+const t=el("h3",null,ru(h.n));t.title=h.n;t.append(el("small",null,rl[0]));c.append(t);
+c.append(el("p","pl",lean(h)+" · винрейт героя "+h.wr.toFixed(1)+"% · "+h.m.toLocaleString("ru-RU")+" матчей"));
+const ch=p.heroes.find(x=>x.n===h.n);if(ch){const d=el("div");d.append(el("span","pt "+ch.t,L[ch.t]+" в патче "+p.date));c.append(d)}
+["Ранняя","Мид","Поздняя"].forEach((ph,k)=>{const sum=h.b[k].reduce((a,e)=>a+(BY[e.n]?COST[BY[e.n].t]:0),0);
+const hd=el("div","ph");hd.append(el("span",null,ph),el("span",null,sum.toLocaleString("ru-RU")+" душ"));c.append(hd);h.b[k].forEach(e=>c.append(bi(e)))});
+if(h.sit.length){const hd=el("div","ph");hd.append(el("span",null,"Ситуативно · лучший винрейт"),el("span",null,""));c.append(hd);h.sit.forEach(e=>c.append(bi(e)))}
+g.append(c)})}
+$$("[data-r]").forEach(b=>b.onclick=()=>{role=b.dataset.r;$$("[data-r]").forEach(x=>x.classList.toggle("on",x===b));renderHeroes()});
+$("#hq").oninput=renderHeroes;
+PATCHES.forEach(p=>{const o=el("option",null,p.date+" — "+p.title);o.value=p.id;$("#ps").append(o)});
+$("#ps").onchange=()=>{renderPatch();renderHeroes()};$("#q").oninput=renderPatch;$("#sq").oninput=renderShop;
+$$("[data-f]").forEach(b=>b.onclick=()=>{flt=b.dataset.f;$$("[data-f]").forEach(x=>x.classList.toggle("on",x===b));renderPatch()});
+$$("[data-t]").forEach(b=>b.onclick=()=>{const t=+b.dataset.t;tier.has(t)?tier.delete(t):tier.add(t);b.classList.toggle("on");renderShop()});
+$("#act").onclick=e=>{actOnly=!actOnly;e.target.classList.toggle("on");renderShop()};
+$("#chg").onclick=e=>{chOnly=!chOnly;e.target.classList.toggle("on");renderShop()};
+$$("nav button").forEach(b=>b.onclick=()=>{showTab(b.dataset.v);history.replaceState(null,"",b.dataset.v==="players"?"#players":location.pathname+location.search)});
+const HID={1:"Infernus",2:"Seven",3:"Vindicta",4:"Lady Geist",6:"Abrams",7:"Wraith",8:"McGinnis",10:"Paradox",11:"Dynamo",12:"Kelvin",13:"Haze",14:"Holliday",15:"Bebop",16:"Calico",17:"Grey Talon",18:"Mo & Krill",19:"Shiv",20:"Ivy",25:"Warden",27:"Yamato",31:"Lash",35:"Viscous",50:"Pocket",52:"Mirage",58:"Vyper",60:"Sinclair",63:"Mina",64:"Drifter",65:"Venator",66:"Victor",67:"Paige",69:"The Doorman",72:"Billy",76:"Graves",77:"Apollo",78:"Deadman Danny",79:"Rem",80:"Silver",81:"Celeste",84:"Rat King",85:"Solomon",86:"Violet",87:"Nurse Harrow",88:"Baba"};
+const hn=id=>ru(HID[id]||("Герой #"+id));
+let ME=null,PL=[],pw="30";
+const pct=(w,m)=>m?(100*w/m).toFixed(1)+"%":"—";
+const ago=t=>{if(!t)return"ещё не обновлялся";const h=Math.round((Date.now()-t)/36e5);return h<1?"обновлено только что":h<24?"обновлено "+h+" ч назад":"обновлено "+Math.round(h/24)+" дн назад"};
+const safeImg=u=>{const i=document.createElement("img");i.alt="";i.loading="lazy";if(u&&/^https:\/\//.test(u))i.src=u;return i};
+async function api(path,opt){const r=await fetch(path,Object.assign({credentials:"same-origin",headers:{accept:"application/json"}},opt||{}));let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,status:r.status,j}}
+function renderMe(){const b=$("#me");b.replaceChildren();
+if(new URLSearchParams(location.search).get("login")==="failed")b.append(el("p","bad","Не удалось подтвердить вход через Steam. Попробуйте ещё раз."));
+if(!ME){const a=el("a","steam","Войти через Steam");a.href="/auth/login";const t=el("div","grow");t.append(el("div",null,"Привяжите свой Steam, чтобы следить за своим винрейтом и попасть в таблицу игроков сайта."));b.append(t,a);return}
+const t=el("div","grow");t.append(el("div","nm",ME.name||"Игрок"));
+t.append(el("div",null,"30 дней: "+pct(ME.w30,ME.m30)+" ("+ME.m30+" матчей) · всё время: "+pct(ME.wins,ME.matches)+" ("+ME.matches+")"));
+if(ME.heroes&&ME.heroes.length)t.append(el("div","mu","Чаще всего: "+ME.heroes.map(h=>hn(h.id)+" "+pct(h.w,h.m)).join(", ")));
+t.append(el("div","mu",ago(ME.updated)+(ME.error==="no_matches"?" · матчи не найдены — откройте историю матчей в настройках приватности Deadlock/Steam":ME.error?" · статистика временно недоступна":"")));
+const rf=el("button","ch","Обновить");rf.onclick=async()=>{rf.disabled=true;const r=await api("/api/me/refresh",{method:"POST"});if(r.j.user)ME=r.j.user;if(r.status===429)alertBox("Обновлять можно раз в 10 минут.");await loadPlayers();renderMe()};
+const lo=el("button","ch","Выйти");lo.onclick=async()=>{await api("/auth/logout",{method:"POST"});ME=null;renderMe();renderPlayers()};
+const del=el("button","ch","Удалить профиль");del.onclick=async()=>{if(!confirm("Удалить ваш профиль и статистику с сайта?"))return;await api("/api/me/delete",{method:"POST"});ME=null;await loadPlayers();renderMe()};
+const bt=el("div","ctl");bt.style.margin="0";bt.append(rf,lo,del);b.append(safeImg(ME.avatar),t,bt)}
+function alertBox(m){const p=el("p","mu",m);$("#me").prepend(p);setTimeout(()=>p.remove(),5000)}
+function renderPlayers(){const b=$("#ptable");b.replaceChildren();const q=$("#pq").value.trim().toLowerCase();
+const k=pw==="30"?["w30","m30"]:["wins","matches"],MIN=pw==="30"?5:20;
+const rows=PL.filter(p=>!q||(p.name||"").toLowerCase().includes(q));
+const ranked=rows.filter(p=>p[k[1]]>=MIN).sort((a,c)=>c[k[0]]/c[k[1]]-a[k[0]]/a[k[1]]||c[k[1]]-a[k[1]]);
+const rest=rows.filter(p=>p[k[1]]<MIN).sort((a,c)=>c[k[1]]-a[k[1]]);
+if(!PL.length){b.append(el("p","mu","Пока никто не привязал Steam. Будьте первым!"));return}
+const row=(p,i)=>{const r=el("div","pr"+(ME&&p.steamid===ME.steamid?" you":""));r.append(el("div","rk",i==null?"·":String(i+1)),safeImg(p.avatar));
+const n=el("div");const nm=el("div","pn");const a=el("a",null,p.name||"Игрок");a.href="https://steamcommunity.com/profiles/"+p.steamid;a.target="_blank";a.rel="noopener";nm.append(a);n.append(nm);
+n.append(el("div","ph2",(p.heroes||[]).map(h=>hn(h.id)).join(", ")||"—"));
+const w=p[k[1]]?p[k[0]]/p[k[1]]:0;r.append(n,el("div","wr "+(p[k[1]]>=MIN?(w>=.5?"good":"bad"):"mu"),pct(p[k[0]],p[k[1]])),el("div","mt",p[k[1]]+" матчей"));return r};
+ranked.forEach((p,i)=>b.append(row(p,i)));
+if(rest.length){b.append(el("h2",null,"Мало матчей для рейтинга (меньше "+MIN+")"));rest.forEach(p=>b.append(row(p,null)))}}
+async function loadPlayers(){const r=await api("/api/players");PL=r.ok?r.j.players||[]:[];if(!r.ok)$("#ptable").replaceChildren(el("p","mu","Таблица игроков доступна только на сайте deadlock-patches."))}
+async function initPlayers(){const m=await api("/api/me");ME=m.ok?m.j.user:null;renderMe();await loadPlayers();renderPlayers()}
+$$("[data-pw]").forEach(b=>b.onclick=()=>{pw=b.dataset.pw;$$("[data-pw]").forEach(x=>x.classList.toggle("on",x===b));renderPlayers()});
+$("#pq").oninput=renderPlayers;
+function showTab(v){$$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["patch","shop","htab","players"].forEach(t=>$("#"+t).hidden=t!==v)}
+renderPatch();renderShop();renderHeroes();initPlayers();if(location.hash==="#players")showTab("players");
+</script>
+</body>
+</html>
